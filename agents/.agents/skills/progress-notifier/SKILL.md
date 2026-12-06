@@ -1,16 +1,21 @@
 ---
 name: progress-notifier
-description: Show and update floating progress cards in the local Progress Notifier macOS app when the user asks for progress notifications or invokes progress-notifier. Accepts a task name, percentage, ETA, and optional description, T3 project name and icon; flashes on updates and completes with sound.
+description: Manually invoked skill that shows and updates floating progress cards in the local Progress Notifier macOS app.
+disable-model-invocation: true
 ---
 
 # Progress Notifier
+
+Use only when the user explicitly invokes this skill. That enables notifications for
+the current run and its delegates. Each follow-up requires a fresh invocation.
 
 Use the bundled `scripts/progress-notify` client on the Mac (requires Python 3). It sends updates only when Progress Notifier is already running. If the app is stopped or unavailable, the client silently succeeds without sending anything. Do not launch, build, install, retry, or ask the user to start the app as part of reporting progress. The user chooses when to open `/Applications/Progress Notifier.app`.
 
 ## One run, one card; one chat, one timeline
 
-Create **one task/card for the agent's run** and use its **exact same `name` on every
-update**, from the first update through completion. That name routes updates to one ledger:
+Create the initial card once you have the required project metadata. Use **one
+task/card for the agent's run** and its **exact same `name` on every update**,
+from the first update through completion. That name routes updates to one ledger:
 all descriptions and recorded percentages are stored under that one task. The shared
 T3 destination groups different runs into a chat timeline. The project label is display
 metadata; it does not group different task names into one ledger.
@@ -84,9 +89,9 @@ including completion; never generate a new UUID per client invocation. Run IDs a
 client-generated so delegation still works when the app is stopped and the initial
 notification is skipped. Do not use a T3 chat ID or provider session ID as a run ID.
 
-A new user followup starts a new main run: choose a stable title, generate a fresh
-run ID, and send the **same resolved T3 destination**. Milestones and conversation
-compaction continue the existing run ID and exact task name. Main followups omit
+A follow-up that invokes this skill starts a new main run: choose a stable title,
+generate a fresh run ID, and send the **same resolved T3 destination**. Milestones
+and conversation compaction continue the existing run ID and exact task name. Main followups omit
 `--parent-run-id`; sequence is not delegation. Names still must be unique among
 concurrent runs because the API continues to route updates by name.
 

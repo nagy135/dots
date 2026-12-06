@@ -53,8 +53,9 @@ target or bypass a gate. Ask only when missing information blocks the next actio
   is unavailable, report the blocker rather than implementing locally.
 - Follow the delegate tool's returned `next` instructions. Do not poll, sleep, or
   create watchers to wait for it. Cancel superseded or unwanted delegates.
-- Pass the progress-notifier parent run ID, resolved chat destination, and actual
-  project metadata so the child's progress groups under the management chat.
+- When the user invokes Progress Notifier for the current run, pass the parent
+  run ID, resolved chat destination, and project metadata to group child cards
+  under the management chat.
 
 ## Delegate brief
 
