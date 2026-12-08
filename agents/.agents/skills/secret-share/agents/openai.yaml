@@ -1,0 +1,3 @@
+interface:
+  display_name: "Secret Share"
+  short_description: "Share secrets via expiring encrypted links"
