@@ -1,0 +1,81 @@
+# Production and upload
+
+## Suno export
+
+Use the authenticated [official Suno MCP](https://suno.com/mcp) exclusively for generation, playback or alignment, and export. If MCP access is unavailable, preserve the lyrics and any clip ID and report the blocker.
+
+Send `lyrics`, `style`, and `title` to `audio_create` with a run-specific idempotency key. Save the first ID returned in `clip_ids` and wait for that clip with `audio_wait`. Reuse the same creation key after a timeout so the retry gets the original batch. If the first clip fails, report its status and keep its ID with the run.
+
+Reuse a valid local export of that clip on resume. For a new export, call `audio_download` for the first clip with `format: "mp3"` and leave `confirm` unset. The operator has authorized one download credit per triggered run for that MP3. If Suno answers `requires_credit`, retry the same clip and format with `confirm: true`. While it answers `processing`, retry the same request at the cadence specified by the tool. Save the returned file as `song.mp3` before rendering. If export fails, report the exact status and keep the clip ID for resuming.
+
+Check that the track's export rights cover its intended use. A Suno trial download is limited to personal, non-commercial use. Use a qualifying paid export or other documented permission for commercial use. Keep the Suno track ID and export status with the run. [Suno's current download and rights FAQ](https://help.suno.com/en/articles/13614785)
+
+## Render the MP4
+
+Use a unique folder per trigger. On retry, reuse its source notes, chosen song, reviewed images, timing notes, and verified video.
+
+1. Use `audio_lyrics_alignment` on the selected Suno clip to find the start of each verse and each chorus occurrence. Match a short opening phrase for each section in the order it was actually sung. Use confidently aligned words as anchors. If a cue is missing or unreliable, use Suno MCP playback or ask `audio_listen` for section start times and cross-check them against the vocal entries. Resolve uncertain starts before rendering. Time the images from the performance, since Suno can vary the intro, repeat the chorus, or change the written order.
+2. Save the section starts and image assignments in `sections.tsv`. The first image starts at time zero and covers the intro. Each subsequent image starts at its section's vocal entry. Hold the current image through instrumental gaps and the final one through the outro. Reuse the same chorus image at every chorus occurrence.
+3. Normalize all reviewed stills to matching 1920×1080 RGB PNGs. Use an aspect-preserving scale and pad filter, such as `scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,format=rgb24`. Create `sections.ffconcat` in the run folder. Each `duration` is the difference to the next start, with the last derived from the source audio's duration. Repeat the final image entry without a duration so FFmpeg keeps it on screen through the end. Use this structure with the run's actual measurements.
+
+```text
+ffconcat version 1.0
+file 'shots/verse-01.png'
+option framerate 30
+duration 6.300
+file 'shots/chorus.png'
+option framerate 30
+duration 4.500
+file 'shots/verse-02.png'
+option framerate 30
+duration 5.200
+file 'shots/chorus.png'
+option framerate 30
+duration 4.000
+file 'shots/chorus.png'
+option framerate 30
+```
+
+Run the mux from the run folder. Set `audio_file` to the actual local export and use its duration to bound the output.
+
+```bash
+audio_file=song.mp3
+audio_duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$audio_file")
+ffmpeg -hide_banner -nostdin -n \
+  -f concat -safe 0 -i sections.ffconcat -i "$audio_file" \
+  -map 0:v:0 -map 1:a:0 \
+  -vf 'fps=30,setsar=1,format=yuv420p' \
+  -c:v libx264 -preset fast -tune stillimage -crf 20 -pix_fmt yuv420p \
+  -c:a aac -b:a 192k -ar 48000 -ac 2 \
+  -t "$audio_duration" -movflags +faststart video.pending.mp4
+```
+
+Check with `ffprobe` that `video.pending.mp4` has 1920×1080 H.264 video, AAC audio, and a duration matching the source audio within 0.25 seconds. Decode it with `ffmpeg -v error -xerror -i video.pending.mp4 -f null -` to catch damaged streams. Watch the transitions or extract frames on both sides of each cue to verify the intended artwork is on screen at the matching vocal section. Check the first and last frames, then rename the verified file to `video.mp4`. Return it as a playable attachment or an absolute local file link.
+
+## YouTube upload
+
+Use only in upload mode. Use the API uploader on Viktor’s Mac under his macOS account. The Cloud project is `rapove-novinky-uploads`. Its Desktop OAuth client uses the `youtube.upload` and `youtube.readonly` scopes. The script refreshes offline credentials from macOS Keychain (service `slovak-politics-rap.youtube`, account `UCMRc1toI89knx7W_7IXU_Tg`) and checks that `channels.list(mine=true)` returns exactly that ID. A successful `verify` reads channel identity without creating a video. Ordinary uploads require no browser or computer use.
+
+Run from the skill folder. For an upload, first write the final Slovak description below to a UTF-8 file in the run folder. Pass the original title and the absolute paths for that run. Request public visibility for all uploads. Use the returned video ID with `videos.list(part=snippet,status)`. Confirm `snippet.channelId` matches the configured channel, `status.uploadStatus` is `processed`, and `status.privacyStatus` is `public`. Return the watch URL after all three match.
+
+If an upload receipt says private or unlisted, check the live status of that same ID first. For an authorized Studio visibility change, open the existing video’s details, set Visibility to Public, save, then repeat the API check. The current OAuth scopes support upload and verification but cannot edit an existing video’s visibility. If the run is API-only and YouTube keeps the video private, report the video ID, actual visibility and publication blocker. Reuse the same upload on recovery.
+
+```bash
+runner="$HOME/Library/Application Support/Rapove Novinky/venv/bin/python"
+"$runner" scripts/youtube.py verify
+"$runner" scripts/youtube.py upload "$run_dir" --title "$title" --description "$run_dir/description.txt" --visibility public
+```
+
+Retry with the same run path, title, description and visibility. The uploader locks the run and stores the file digest, resumable session or completed receipt under the user-private `~/Library/Application Support/Rapove Novinky/uploads/`. After an interruption it queries that session for the accepted byte range or receipt. If Google reports an expired session after an uncertain transfer, reconcile against the channel’s uploads before starting another. Copy the returned video ID, actual visibility and status into the run record.
+
+For initial setup on another Mac, create the venv at the path above and install `google-auth-oauthlib>=1.2,<2` and `keyring>=25,<27`. Run `"$runner" scripts/youtube.py setup /path/to/desktop-client.json` once with the project’s Desktop client. To renew an existing grant, use `"$runner" scripts/youtube.py setup` without a file. Only setup opens Opera for account consent. The upload and verify commands never open a browser. Keep credential values out of run files, chat and this skill.
+
+On 2026-12-11 Google Cloud confirmed **In production**. The operator’s grant was renewed after that change and verified using a fresh Keychain-backed token refresh. The consent branding uses the [app homepage](https://html.infiniter.tech/rapove-novinky-uploads) and [privacy policy](https://html.infiniter.tech/rapove-novinky-privacy) under the authorized domain `infiniter.tech`. OAuth publishing status and YouTube’s API audit are independent. Unaudited new projects are restricted to private API uploads. [Google OAuth audience](https://support.google.com/cloud/answer/15549945) · [YouTube API upload restrictions](https://developers.google.com/youtube/v3/docs/videos/insert)
+
+Use resumable `videos.insert` with `part=snippet,status`, the verified MP4, and the following metadata.
+
+- `snippet.title` is the original Slovak title, up to 100 characters. `snippet.defaultLanguage` is `sk`. `snippet.categoryId` is `10` for Music.
+- `snippet.description` gives the date range, a short Slovak summary, and source URLs from `sources.md`. Include `Politická satira. Hudba, vokály a obal boli vytvorené pomocou AI.`
+- `status.privacyStatus` comes from the operator's setup. Set `status.containsSyntheticMedia` to `true` for the AI-generated music. [YouTube AI disclosure guidance](https://support.google.com/youtube/answer/14328491) · [Video resource fields](https://developers.google.com/youtube/data/reference/rest/v3/videos)
+
+Record the resumable upload session securely and persist the returned video ID immediately. Retry interrupted transfers through the same session. If the final response is lost, check that session before uploading again. When a previous attempt may already have succeeded and can't be reconciled, return the local MP4 and report the uncertain status. After an acknowledged upload, report the watch URL, actual visibility, and processing state if available from YouTube. [Resumable upload protocol](https://developers.google.com/youtube/data/guides/using_resumable_upload_protocol)
