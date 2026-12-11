@@ -1,6 +1,6 @@
 interface:
   display_name: "Settle"
-  short_description: "Commit thread work, push to origin, and settle"
-  default_prompt: "Use $settle to commit our work, push it to the intended branch on origin, report leftover changes, and settle this T3 Code thread."
+  short_description: "Push thread work and settle when the worktree is clean"
+  default_prompt: "Use $settle to commit and push our work, then settle this T3 Code thread if the worktree is clean or propose a cleanup plan if changes remain."
 policy:
   allow_implicit_invocation: false

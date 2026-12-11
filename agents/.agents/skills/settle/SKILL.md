@@ -1,13 +1,13 @@
 ---
 name: settle
-description: Commit conversation work, push to origin, report leftover changes, and settle the current T3 Code thread. Use only when explicitly invoked.
+description: Commit conversation work, push to origin, and settle the current T3 Code thread only when the worktree is clean. Use only when explicitly invoked.
 disable-model-invocation: true
 ---
 
 # Settle
 
-Run only when explicitly invoked as `$settle` or `/settle`. This authorizes the
-workflow without routine confirmation. Editing the skill does not invoke it.
+Start only when explicitly invoked as `$settle` or `/settle`. This authorizes
+the workflow without routine confirmation. Editing the skill does not invoke it.
 
 1. Inspect the conversation, repository instructions, changes, and unpushed
    commits. Commit everything we worked on in this thread. Exclude unrelated
@@ -21,9 +21,22 @@ workflow without routine confirmation. Editing the skill does not invoke it.
 4. Integrate and push only our work to the chosen destination without force,
    preserving concurrent work. Verify the commits reached `origin`. Report
    blockers and leave the thread active if delivery is incomplete.
-5. Call T3 Code's `t3_thread_organize` with `{"action":"settle"}` and no
+5. After committing and checking delivery, inspect the original
+   worktree with `git status --porcelain=v1 --untracked-files=all --ignore-submodules=none`.
+   Settle only when delivery is verified and the status check succeeds with no
+   output. Report a failed status check and leave the thread active. If changes
+   remain, leave the thread active and end the turn with a cleanup summary.
+   Group changes worth keeping into proposed commits with their files or hunks.
+   List anything that should be removed and flag anything whose disposition is
+   unclear. Account for staged, unstaged, and untracked changes. Leave these
+   changes untouched.
+6. Call T3 Code's `t3_thread_organize` with `{"action":"settle"}` and no
    `threadId`. Settlement takes effect when the turn ends. If unavailable or
    failed, say so.
-6. Report commit SHA(s), destination, settlement status, and a brief summary of
-   changes left in the original worktree, including untracked files. State when
-   nothing remains.
+7. Report commit SHA(s), destination, and settlement status.
+
+If the user follows up by asking to commit and push after the cleanup summary,
+resume this workflow with the approved changes. Get explicit approval for any
+proposed removals. After verifying the push, recheck the original worktree. If
+it is clean, settle without a second `$settle` invocation or confirmation. If
+changes remain, leave the thread active and report the updated cleanup plan.
