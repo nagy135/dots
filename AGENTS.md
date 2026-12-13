@@ -67,3 +67,31 @@ files resolve to the checkout's `agents/AGENTS.md`, compare each with that
 file using `cmp`, and compare the source with `git show HEAD:agents/AGENTS.md`.
 Verify the checkout revision matches the published commit. These are static
 instructions; no build, activation, or service restart is required.
+
+# Rex on the Mac
+
+Rex.app runs locally on `Viktor-Mac.local`. The installed directory
+`/Users/Viktor/.config/rex` links to `/Users/Viktor/.dots/rex/.config/rex`.
+Publish to `origin/master` directly as above. From the Mac checkout, run:
+
+```sh
+cd /Users/Viktor/.dots
+git pull --ff-only origin master
+git rev-parse HEAD
+git ls-remote origin refs/heads/master
+realpath ~/.config/rex
+for file in init.lua flash.lua; do
+  git show "HEAD:rex/.config/rex/$file" | cmp - "$HOME/.config/rex/$file" || exit 1
+done
+rex="/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+"$rex" config check && "$rex" config reload
+"$rex" -C Viktor-Mac actions --json | "$rex" keymap --request - --json |
+  jq '{diagnostics, bindings: [.bindings[] | select(.action == "pane.copy_mode.enter" or .action == "flash_scrollback")]}'
+```
+
+Check that the revisions match, diagnostics are empty, and backtick then
+`[` enters copy mode. In copy mode, `s` opens a fresh Neovim snapshot using
+`flash.lua`. It needs `nvim` with `packadd flash.nvim`, Rex's `REX_BIN_DIR`,
+and macOS `pbcopy`. Search for repeated text and check for bold cyan jump
+labels. Escape cancels the search and `q` closes the viewer. Testing a yank
+replaces the clipboard. No Nix rebuild or app restart is needed.

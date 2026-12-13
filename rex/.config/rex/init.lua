@@ -210,6 +210,30 @@ rex.action{
   end,
 }
 
+-- Rex has no jump labels. Let Flash search a snapshot in a temporary pane.
+rex.action{
+  name = "flash_scrollback",
+  title = "Jump in Scrollback with Flash",
+  run = function(ctx)
+    if not ctx.session_id or not ctx.block_id then return end
+    rex.client.queue("pane.copy_mode.exit")
+    assert(rex.call("session.new_layer", {
+      session_id = ctx.session_id,
+      bounds = { 0, 0, 1, 1 },
+      focus = true,
+      layout = rex.layout.block{
+        flavor = TERMINAL,
+        label = "Flash",
+        options = {
+          command = { "nvim", "-u", "NONE", "-i", "NONE", "-n",
+                      "-c", "luafile ~/.config/rex/flash.lua" },
+          env = { REX_FLASH_SOURCE = ctx.block_id },
+        },
+      },
+    }))
+  end,
+}
+
 -- tmux `bind -r` / tuios prefix_repeat: after `H/J/K/L, the next H/J/K/L
 -- resizes again without the prefix; any other key leaves and works normally.
 rex.action{
@@ -285,6 +309,8 @@ rex.bind("`>alt+h", "pane.resize", { direction = "left" })  -- tmux M-h
 rex.bind("`>alt+l", "pane.resize", { direction = "right" }) -- tmux M-l
 
 -- Panes: misc
+rex.bind("`>[", "pane.copy_mode.enter")        -- Vim scrollback: v/V to select, y to copy
+rex.bind("copy/s", "flash_scrollback")
 rex.bind("`>b", "pane.move_to_new_tab")        -- tmux break-pane
 rex.bind("alt+enter", "client.quick_terminal.toggle")  -- tmux M-Enter scratch popup
 
