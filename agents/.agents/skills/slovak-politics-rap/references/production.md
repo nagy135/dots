@@ -4,6 +4,8 @@
 
 Use the authenticated [official Suno MCP](https://suno.com/mcp) exclusively for generation, playback or alignment, and export. If MCP access is unavailable, preserve the lyrics and any clip ID and report the blocker.
 
+Before generating, check `account_usage.allowed_models`. Choose the highest-quality general-purpose song model available for faithful delivery of the supplied lyrics. Prefer the full model over lightweight or experimental variants. Pass its ID as `model` to `audio_create` unless Suno already defaults to that model. Record the model reported in the first clip's metadata.
+
 Send `lyrics`, `style`, and `title` to `audio_create` with a run-specific idempotency key. Save the first ID returned in `clip_ids` and wait for that clip with `audio_wait`. Reuse the same creation key after a timeout so the retry gets the original batch. If the first clip fails, report its status and keep its ID with the run.
 
 Reuse a valid local export of that clip on resume. For a new export, call `audio_download` for the first clip with `format: "mp3"` and leave `confirm` unset. The operator has authorized one download credit per triggered run for that MP3. If Suno answers `requires_credit`, retry the same clip and format with `confirm: true`. While it answers `processing`, retry the same request at the cadence specified by the tool. Save the returned file as `song.mp3` before rendering. If export fails, report the exact status and keep the clip ID for resuming.
