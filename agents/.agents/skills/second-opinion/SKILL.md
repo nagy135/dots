@@ -22,9 +22,9 @@ Include the instructions below in both briefs. Keep the reviews independent unti
 
 Work read-only. Check whether the evidence supports the diagnosis and assumptions, whether the change fixes the original failure, and whether it introduces a likely regression in the affected behavior. Trace a realistic input through the relevant code or test the claim against the supplied evidence. Stay within that scope.
 
-Score each finding from 0 to 10 based on relevance, likelihood in actual use, and impact. A 0 is irrelevant. Aim for 7–8, where a realistic trigger exposes a consequential mistake we missed. Reserve 9–10 for increasingly severe, well-supported failures. A 10 means merging would break the application as a whole.
+Look first for the most serious failures that could realistically occur, including issues that would score 9 or 10. Follow the evidence and score each finding on the full 0–10 scale based on relevance, likelihood in actual use, and impact. A 10 means merging would break the application as a whole. A 9 means a critical failure such as data loss or a broken core workflow. A 7–8 means a likely, consequential mistake. A 0 is irrelevant.
 
-Report findings scoring 7 or higher. Omit unrelated defects, improbable hypotheticals, style preferences, and nitpicks. Below 7, include only **optional** suggestions with a concrete benefit and a simple local fix that adds little or no code or complexity. A cheap edit alone is insufficient.
+Use 7 only as the reporting threshold. Report every finding scoring 7–10, highest first. Omit unrelated defects, improbable hypotheticals, style preferences, and nitpicks. Below 7, include only **optional** suggestions with a concrete benefit and a simple local fix that adds little or no code or complexity. A cheap edit alone is insufficient.
 
 Return a verdict on each claim (supported, contradicted, or uncertain), the evidence checked, and any material gaps. For each finding or optional suggestion, give the score, source location or evidence, likely trigger, consequence, and smallest sound fix. Say when nothing qualifies.
 
