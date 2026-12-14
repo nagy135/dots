@@ -1,5 +1,5 @@
 -- Rex keybindings migrated from kitty 0.51.1.
--- Source: ~/Code/nix-darwin/home/kitty.nix (keybindings) on top of kitty's built-in
+-- Source: ~/Code/nix-hosts/darwin/home/kitty.nix (keybindings) on top of kitty's built-in
 -- keymap. kitty_mod = ctrl+shift. kitty "window" = Rex pane.
 -- Rex defaults kept on purpose: cmd+k (session picker), cmd+w (close pane),
 -- shift+cmd+d (split down), cmd+n (new session).

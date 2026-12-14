@@ -190,7 +190,7 @@ supplies the IDs; a new run never inherits a previous run's destination.
 
 ```sh
 ~/.agents/skills/progress-notifier/scripts/progress-notify 'Build release' 20 120 --project 'progress-notifier' --description 'Prepared build inputs'
-~/.agents/skills/progress-notifier/scripts/progress-notify 'Check Nix config' 40 60 --project 'nix-darwin' \
+~/.agents/skills/progress-notifier/scripts/progress-notify 'Check Nix config' 40 60 --project 'nix-hosts'\
   --project-icon '{"kind":"lucide","name":"snowflake","color":"blue"}' \
   --description 'Checked the host configuration'
 ```

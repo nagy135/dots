@@ -47,12 +47,25 @@ No installation was found in the checked root/infiniter home locations on
 Hetzner. Nixzero was unreachable during delivery; its installation status is
 unverified. Inspect those hosts before treating them as deployment targets.
 
+## Fleet work
+
+The shared `fleet-work` skill and global instructions point to
+`nagy135/nix-hosts` on `master` for all five Nix targets. Keep the deployment
+commands in that repository's `AGENTS.md`.
+
+On nixpi, `~/.agents/skills/fleet-work` is a separate copy. Before pulling,
+compare it with `~/.dots/agents/.agents/skills/fleet-work` and preserve any
+local edits. After pulling, synchronize `SKILL.md` and `agents/openai.yaml`
+and verify both files through the Codex and Claude skill links on both hosts.
+
 # Global agent instructions
 
 The shared global instructions are `agents/AGENTS.md`. On the Mac,
 `/Users/Viktor/.codex/AGENTS.md` and `/Users/Viktor/.claude/CLAUDE.md` resolve
 through this checkout's `codex/.codex/AGENTS.md` and
-`claude/.claude/CLAUDE.md` to that shared file.
+`claude/.claude/CLAUDE.md` to that shared file. OpenCode uses the same source through
+`opencode/.config/opencode/AGENTS.md`. Keep the provider files as relative
+symlinks so future updates reach every agent.
 
 Publish changes to `origin/master`, then pull on nixpi using the command above.
 The global instruction links on nixpi are:

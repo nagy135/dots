@@ -3,6 +3,12 @@
 - Never post anything to YouTrack: no comments, issue updates, field/state changes, or new issues. Draft the text in chat and let Viktor post it, even when asked to "comment there".
 - Posting on GitLab merge requests (e.g. replies and resolved threads via pr-turn/mr-turn) is allowed.
 
+## Nix infrastructure
+
+- Use `nagy135/nix-hosts` on `master` for every Nix-managed machine. The macOS targets are `sensory` and `personal`. The NixOS targets are `nixpi`, `nixzero` and `hetzner`. Home Assistant OS is managed separately.
+- Read the checkout's `AGENTS.md` before editing or deploying. Use `~/Code/nix-hosts` on macOS and the root-owned `/etc/nix-hosts` on NixOS. Leave `/etc/nixos` in place for recovery and runtime files.
+- The repositories `nagy135/nix-darwin` and `nagy135/nix-server` are deprecated. Never edit or deploy from them. Consult them only on an explicit request for historical context. The `nix-darwin` framework remains in use.
+
 ## macOS pkill
 
 This machine runs macOS 26.6.2 with BSD `/usr/bin/pkill`. Put all options before the pattern: `pkill -u "$(id -u)" -f '<task-specific pattern>'`. Arguments after the first pattern become additional patterns, even if they look like options. First preview with `pgrep -u "$(id -u)" -fl '<task-specific pattern>'` and verify that every match belongs to your task.

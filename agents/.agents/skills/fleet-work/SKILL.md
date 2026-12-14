@@ -1,36 +1,38 @@
 ---
 name: fleet-work
-description: Work across Viktor's Mac, NixOS hosts, and Home Assistant Raspberry Pi using T3 Code, SSH, and Git, including the sensory-minds Mac relay workflow.
+description: Work across Viktor's Macs, NixOS hosts and Home Assistant using T3 Code, SSH and Git. Use nix-hosts for fleet configuration and deployments. Covers the sensory-minds Mac relay.
 ---
 
 # Fleet work
 
 ## Devices and configuration
 
-| Device | Access from the Mac | System configuration |
+Use `nagy135/nix-hosts` on `master` for all five Nix targets. Read its
+`AGENTS.md` before editing configuration or deploying. Use `~/Code/nix-hosts`
+on either Mac and the root-owned `/etc/nix-hosts` on NixOS. Select the target
+explicitly. Leave `/etc/nixos` in place for recovery and runtime files.
+
+| Device | Access from the Mac | Flake target in `nix-hosts` |
 | --- | --- | --- |
-| Macbook | Local workstation | `nix-darwin` |
-| nixpi | `infiniter@nixpi.tail6650cb.ts.net` | `nix-server`, `.#nixpi` |
-| nixzero | `infiniter@nixzero.tail6650cb.ts.net` | `nix-server`, `.#nixzero` |
-| Hetzner | `root@91.99.204.136` | `nix-server`, `.#hetzner` |
-| homeassistant | `ssh -p 22222 root@homeassistant.tail6650cb.ts.net` | Raspberry Pi 4; Home Assistant OS image (`rpi4-64`) |
+| Sensory Mac | Local as `Viktor` | `sensory` |
+| Personal Mac | Local as `viktornagy` | `personal` |
+| Raspberry Pi 5 | `infiniter@nixpi.tail6650cb.ts.net` or `root` for deployment | `nixpi` |
+| Raspberry Pi Zero 2 W | `infiniter@nixzero.tail6650cb.ts.net`, then `sudo -i` for deployment | `nixzero` |
+| Hetzner | `root@91.99.204.136` | `hetzner` |
+| Home Assistant Pi 4 | `ssh -p 22222 root@homeassistant.tail6650cb.ts.net` | Managed separately with Home Assistant OS |
+
+The repositories `nagy135/nix-darwin` and `nagy135/nix-server` are deprecated.
+Never edit them or deploy from them. The `nix-darwin` framework remains a
+dependency of `nix-hosts`. The fleet service map also lives in `nix-hosts`.
 
 T3 Code provides the fleet's agent sessions through its running backends.
 Use SSH for remote commands and Git to transfer source changes. A T3 Code
 connection does not share files or synchronize repositories; verify which host
 and checkout the selected backend is using.
 
-The Mac's configuration repositories are `~/Code/nix-darwin` and
-`~/Code/nix-server`. All three NixOS hosts use the same `master` branch of
-`nix-server`, normally checked out at `/etc/nixos`. Select the matching flake
-host when rebuilding. The Zero uses nixpi as its build worker.
-
-Use `infiniter` for ordinary work on nixpi and nixzero and root for administration.
-Homeassistant uses the Home Assistant OS host shell as root on SSH port `22222`.
-The device identifies itself as Home Assistant OS, rather than Raspberry Pi OS
-(Raspbian). Its boot configuration is `/mnt/boot/config.txt`. Do not apply the
-NixOS or `nix-server` workflow to this host.
-The Mac does not run an SSH server; initiate fleet connections from the Mac.
+Initiate fleet connections from the Mac. Home Assistant runs the `rpi4-64`
+Home Assistant OS image. Its boot configuration is `/mnt/boot/config.txt`.
+Use the host shell on port `22222` for this device.
 
 ## Git under sensory-minds
 
@@ -64,17 +66,16 @@ Whenever modifying something on another Nix machine, complete the delivery in
 the same task:
 
 1. Commit our changes, integrate them into the repository's intended branch
-   (`master` for `nix-server`), and push that branch to `origin`. A commit left
+   (`master` for `nix-hosts`), and push that branch to `origin`. A commit left
    only in a temporary worktree, another branch, or a relay is not delivered;
    complete the Mac relay integration and push to the Mac's `origin` when that
    workflow applies.
-2. Pull the published branch on each affected machine. Build there from the
-   pulled commit, using the project's build command or the matching host's NixOS
-   rebuild command. Initiate builds on the target machine; retain configured
-   build workers such as nixpi for nixzero.
-3. Verify the target has the delivered commit and the build succeeded. Finish
-   with our changes committed, pushed, pulled, and built, then remove any
-   temporary worktrees and branches created for the task once integrated.
+2. Pull the published branch on each affected machine. For system changes, follow
+   the build and activation instructions in `nix-hosts/AGENTS.md` on the target.
+   Keep nixpi as the build worker for nixzero. For other projects, use their
+   delivery instructions. Verify static files directly when no build is needed.
+3. Verify the target has the published commit and any required build succeeded.
+   Remove temporary worktrees and branches created for the task once integrated.
 
 Do not leave our changes uncommitted, confined to a worktree or another branch,
 or awaiting a later push, pull, or build. If delivery or the build is blocked,
@@ -84,6 +85,6 @@ as cleanup. Report any such changes still present at the end of the turn.
 
 ## Skill copies
 
-The source is `~/.agents/skills/fleet-work`; Claude discovers it through
-`~/.claude/skills/fleet-work`. Keep the Mac and nixpi copies synchronized when
-updating this skill. Project-specific setup belongs in each repository.
+Edit `~/.dots/agents/.agents/skills/fleet-work`. Follow `~/.dots/AGENTS.md`
+to publish and synchronize the Mac and nixpi. Verify both Claude and Codex
+resolve the updated skill through `~/.agents/skills/fleet-work`.

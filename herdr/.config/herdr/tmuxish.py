@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small Herdr helpers that emulate tmux bindings from ~/Code/nix-darwin."""
+"""Small Herdr helpers that emulate tmux bindings from ~/Code/nix-hosts/darwin/home/tmux.nix."""
 
 from __future__ import annotations
 

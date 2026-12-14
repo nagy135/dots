@@ -1,5 +1,5 @@
 interface:
   display_name: "Fleet Work"
-  short_description: "Use fleet sessions and the Mac Git relay"
+  short_description: "Manage the fleet with nix-hosts, SSH and the Mac Git relay"
 policy:
   allow_implicit_invocation: true
