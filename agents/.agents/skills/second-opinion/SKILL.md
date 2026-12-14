@@ -1,40 +1,29 @@
 ---
 name: second-opinion
-description: Get independent, read-only reviews from Opus 5.5 and GPT-6.3 Astra when the user asks for a second opinion on a diagnosis, assumptions, findings, or whether a change solves the issue.
+description: Get two independent reviews when asked for a second opinion on findings, assumptions, or a proposed fix.
 ---
 
 # Second opinion
 
-## Brief both reviewers
+Spawn two independent, read-only reviewers in parallel with high reasoning. In T3 Code, set `target.model` and `target.options` as follows.
 
-State the original problem, expected behavior, and the specific claims to check. Give both reviewers the same evidence, including relevant logs, tests, and the exact code changes or worktree path and revision. Distinguish observations from assumptions. If there is no patch yet, review the reasoning on its own.
+- Opus 5.5 — `claude-opus-5-5` with `{"effort":"high"}`
+- GPT-6.3 Astra — `gpt-6.3-astra` with `{"reasoningEffort":"high"}`
 
-Spawn two independent reviewers in parallel under the host's delegation rules. Set high reasoning explicitly for each. In T3 Code, use the following delegation settings.
+Disclose unavailable settings or missing reviews. Never silently substitute models. Give both the same problem, expected behavior, claims, evidence, exact diff if available, and instructions below.
 
-| Reviewer | `target.model` | `target.options` |
-| --- | --- | --- |
-| Claude Opus 5.5 | `claude-opus-5-5` | `{"effort":"high"}` |
-| GPT-6.3 Astra | `gpt-6.3-astra` | `{"reasoningEffort":"high"}` |
+## Reviewer instructions
 
-Include the instructions below in both briefs. Keep the reviews independent until both return. If a requested model or setting is unavailable, disclose the gap and label any partial review. Do not silently substitute another reviewer.
+Check the diagnosis and assumptions against the evidence. If there’s a patch, trace the original failure through it and check for likely regressions. Mark each claim supported, contradicted, or uncertain. Cite evidence and gaps.
 
-## Instructions for each reviewer
+**Look first for realistic failures that would score 9 or 10.** Score by relevance, likelihood, and impact from 0 (irrelevant) to 10 (application-wide failure). A 9 means critical harm such as data loss. A 7–8 means a likely, consequential mistake.
 
-Work read-only. Check whether the evidence supports the diagnosis and assumptions, whether the change fixes the original failure, and whether it introduces a likely regression in the affected behavior. Trace a realistic input through the relevant code or test the claim against the supplied evidence. Stay within that scope.
+Use 7 only as the reporting threshold. Report every 7–10 finding with its score, evidence, trigger, impact, and smallest fix. Skip unrelated issues, unlikely scenarios, and nitpicks. Below 7, include only optional improvements with clear benefits and minimal added code or complexity.
 
-Look first for the most serious failures that could realistically occur, including issues that would score 9 or 10. Follow the evidence and score each finding on the full 0–10 scale based on relevance, likelihood in actual use, and impact. A 10 means merging would break the application as a whole. A 9 means a critical failure such as data loss or a broken core workflow. A 7–8 means a likely, consequential mistake. A 0 is irrelevant.
+## User report
 
-Use 7 only as the reporting threshold. Report every finding scoring 7–10, highest first. Omit unrelated defects, improbable hypotheticals, style preferences, and nitpicks. Below 7, include only **optional** suggestions with a concrete benefit and a simple local fix that adds little or no code or complexity. A cheap edit alone is insufficient.
+Lead with whether the diagnosis holds and the fix works. Verify both reports, explain disagreements, and merge duplicates. Keep unique findings.
 
-Return a verdict on each claim (supported, contradicted, or uncertain), the evidence checked, and any material gaps. For each finding or optional suggestion, give the score, source location or evidence, likely trigger, consequence, and smallest sound fix. Say when nothing qualifies.
+Use one numbered table with each finding, evidence, trigger, impact, separate Opus and Astra scores, and smallest fix. Sort highest first, optional items last. If nothing qualifies, say so and stop.
 
-## Summarize for the user
-
-Lead with whether the diagnosis holds and the issue appears solved. Identify what remains uncertain. Check the reports against the evidence, merge duplicates, retain findings raised by only one reviewer, and explain material disagreements. Keep individual scores visible.
-
-Use one numbered table, highest priority first, with optional suggestions last. Use a dash when a reviewer did not raise an item. If nothing qualifies, say so and skip the table.
-
-| # | Priority | Finding and evidence | Trigger and impact | Opus /10 | Astra /10 | Smallest fix |
-| --- | --- | --- | --- | --- | --- | --- |
-
-Leave all changes to the user’s decision. If there are rows, ask which numbers to implement and stop. Apply nothing during the review, including optional fixes.
+Ask which rows to implement. Stop without making changes.
