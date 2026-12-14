@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the two yt-inbox header charts (aging timeline + who owes whom) as static SVGs.
+"""Render the two youtrack-inbox header charts (aging timeline + who owes whom) as static SVGs.
 
 Usage: python3 render_charts.py <data.json> <out_dir>
 Prints the absolute paths of the two SVGs it wrote (aging first, people second).
@@ -103,7 +103,7 @@ for li, (cls, label, items) in enumerate(CATS):
         b.append(T(x - 10, y + 3.5, f"{o[0]} · {age(o)} d", "f-t2", 10, "end"))
 b.append(f'<rect class="f-fyi" x="24" y="{AX+7}" width="10" height="10" rx="2"/>')
 b.append(T(42, AX + 16, f"{FYI} FYI / done · {SCANNED} scanned", "f-t2", 11))
-p1 = os.path.abspath(os.path.join(OUT, f"yt-inbox-aging-{stamp}.svg"))
+p1 = os.path.abspath(os.path.join(OUT, f"youtrack-inbox-aging-{stamp}.svg"))
 open(p1, "w").write(svg(W, H, b, title))
 
 # ---------- 2: who owes whom ----------
@@ -142,7 +142,7 @@ for i, (cls, label, items) in enumerate(CATS):
     b.append(T(482 + len(str(n)) * 16 + 8, y - 2, label, "f-t1", 12))
 b.append(f'<rect class="f-fyi" x="461" y="{bottom-10}" width="10" height="10" rx="2"/>')
 b.append(T(482, bottom - 1, f"{FYI} FYI / done", "f-t2", 11))
-p2 = os.path.abspath(os.path.join(OUT, f"yt-inbox-people-{stamp}.svg"))
+p2 = os.path.abspath(os.path.join(OUT, f"youtrack-inbox-people-{stamp}.svg"))
 open(p2, "w").write(svg(W, H, b, title))
 
 print(p1)

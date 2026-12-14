@@ -765,6 +765,10 @@ args = ["mcp"]
 cwd = "."
 enabled = false
 
+[[skills.config]]
+name = "youtrack-inbox"
+enabled = false
+
 [mcp_servers.youtrack]
 command = "npx"
 args = ["-y", "mcp-remote", "https://agile.sensory-minds.com/mcp", "--header", "Authorization:${YOUTRACK_AUTH}", "--transport", "http-only"]

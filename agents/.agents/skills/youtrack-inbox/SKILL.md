@@ -1,5 +1,5 @@
 ---
-name: yt-inbox
+name: youtrack-inbox
 description: Scan the YouTrack issues the user is involved in (assigned, reported, mentioned, commented), read ALL comments on each, and start with two fixed header charts (aging timeline, who owes whom) rendered by render_charts.py, then report ONLY the items that actually need the user's attention, each with a link. FYI, resolved and waiting-on-others issues are analysed but kept silent. Use when the user asks for their YouTrack notifications, inbox, queue, recent activity, "what happened on my tickets", or "what did I get notified for". Optional argument - number of issues to scan (default 50).
 ---
 
@@ -53,9 +53,9 @@ Reconstruct the user's recent YouTrack notification feed and reduce it to the it
      - `group`: class C → `"me"`; class B with State `Testing` → `"test"`; any other class B → `"wait"`.
      - `who`: the counterpart's YouTrack login. For C, use the person who asked, or the reporter for a soft "assigned and untouched" item. For B, use the person whose move it is; if it's the client, use the internal login relaying it (e.g. a.juettner).
      - `since`: the date the ball landed on the current side.
-   Put the JSON and the output in this session's scratchpad directory when one is listed, otherwise in `${TMPDIR:-/tmp}/yt-inbox/`. Run:
+   Put the JSON and the output in this session's scratchpad directory when one is listed, otherwise in `${TMPDIR:-/tmp}/youtrack-inbox/`. Run:
    ```
-   python3 ~/.claude/skills/yt-inbox/render_charts.py <data.json> <out_dir>
+   python3 ~/.claude/skills/youtrack-inbox/render_charts.py <data.json> <out_dir>
    ```
    It prints two absolute SVG paths with a timestamp in the name, so a viewer never shows a cached old chart. Never edit the script or the SVGs during a run.
 
