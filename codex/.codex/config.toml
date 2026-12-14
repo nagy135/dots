@@ -775,5 +775,9 @@ url = "https://api.suno.com/mcp"
 name = "youtrack-inbox"
 enabled = false
 
+[[skills.config]]
+name = "youtrack-continue"
+enabled = false
+
 [shell_environment_policy.set]
 NODE_REPL_TRUSTED_BROWSER_CLIENT_SHA256S = "9230e2bd8b24b7ac7a0ba6774c64bf0d78ecdabbdd91d0ed627b02a587bae2df"
