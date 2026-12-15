@@ -135,15 +135,35 @@ rex.action{
 -- `sesh connect`: pick a running Rex session, a sesh config or a zoxide
 -- directory in the palette; a new one is created like sesh would.
 local SESH = HOME .. "/.config/rex/sesh-picker.sh"
+local SESH_CACHE = HOME .. "/Library/Caches/rex/sesh-picker.jsonl"
+
+local function sesh_command(...)
+  -- Use the login PATH for zoxide, jq and python3. Pass arguments verbatim.
+  return { "/bin/zsh", "-lc", 'exec "$0" "$@"', SESH, ... }
+end
 
 local function sesh(...)
-  -- Through a login shell, so zoxide, jq and python3 are on the PATH.
-  -- Arguments go in as $0 "$@", never through shell quoting.
-  local r = rex.exec({ "/bin/zsh", "-lc", 'exec "$0" "$@"', SESH, ... }, { timeout = 10 })
+  local r, err = rex.exec(sesh_command(...), { timeout = 10 })
   if not r or not r.ok then
-    error("sesh-picker.sh failed: " .. tostring(r and r.stderr or "did not run"))
+    error("sesh-picker.sh failed: " .. tostring(r and r.stderr or err))
   end
   return r.stdout
+end
+
+local function sesh_candidates()
+  local file = io.open(SESH_CACHE, "r")
+  if file then
+    -- The open file stays on this snapshot while the next one is built.
+    rex.exec.start(sesh_command("refresh", SESH_CACHE), { timeout = 10, detach = true })
+  else
+    -- Populate a missing cache once so the first picker has all three sources.
+    rex.exec(sesh_command("refresh", SESH_CACHE), { timeout = 10 })
+    file = io.open(SESH_CACHE, "r")
+    if not file then return "" end  -- Still offer live Rex sessions if setup failed.
+  end
+  local candidates = file:read("*a")
+  file:close()
+  return candidates
 end
 
 local SESH_KINDS = {
@@ -152,26 +172,43 @@ local SESH_KINDS = {
   zoxide = { icon = "folder", detail = "zoxide" },
 }
 
+local function sesh_items(current)
+  local seen, rows, items = {}, {}, {}
+  local function add(kind, name, dir, id)
+    if seen[name] then return end
+    seen[name] = true
+    -- Hide the current session and any matching config or directory.
+    if id and id == current then return end
+    local key = kind .. ":" .. name
+    rows[key] = { kind = kind, name = name, dir = dir, id = id }
+    items[#items + 1] = {
+      id = key,
+      title = name,
+      subtitle = dir and dir:gsub("^" .. HOME:gsub("%p", "%%%0"), "~") or nil,
+      icon = SESH_KINDS[kind].icon,
+      detail = SESH_KINDS[kind].detail,
+    }
+  end
+
+  local live = assert(rex.call("session.list"))
+  for _, session in ipairs(live.sessions) do
+    add("rex", session.label, nil, session.session_id)
+  end
+  for line in sesh_candidates():gmatch("[^\n]+") do
+    local row = rex.json.decode(line)
+    if type(row) == "table" and (row.kind == "config" or row.kind == "zoxide")
+      and type(row.name) == "string" and type(row.dir) == "string" then
+      add(row.kind, row.name, row.dir)
+    end
+  end
+  return rows, items
+end
+
 rex.action{
   name = "sesh_picker",
   title = "Sessions: Rex, sesh and zoxide",
   run = function(ctx)
-    local rows, items = {}, {}
-    for line in sesh("list", ctx.session_id or ""):gmatch("[^\n]+") do
-      local kind, name, dir, id = line:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)$")
-      if kind and SESH_KINDS[kind] then
-        local key = kind .. ":" .. name
-        rows[key] = { kind = kind, name = name, dir = dir, id = id }
-        items[#items + 1] = {
-          id = key,
-          title = name,
-          subtitle = dir ~= "" and dir:gsub("^" .. HOME:gsub("%p", "%%%0"), "~") or nil,
-          icon = SESH_KINDS[kind].icon,
-          detail = SESH_KINDS[kind].detail,
-        }
-      end
-    end
-
+    local rows, items = sesh_items(ctx.session_id)
     local choice = rex.ui.pick{ title = "Session", placeholder = "Rex sessions, sesh, zoxide", items = items }
     local row = choice and rows[choice]
     if not row then return end
