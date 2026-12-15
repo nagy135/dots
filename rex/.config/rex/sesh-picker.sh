@@ -20,10 +20,15 @@ sesh_json() {
 }
 
 list() {
-  local current="${1:-}" sessions labels name path
+  local current="${1:-}" sessions name path
   sessions="$("$REX" session ls --json 2>/dev/null || echo '{"sessions":[]}')"
-  labels="$(jq -r '.sessions[].label' <<<"$sessions")"
-  has_session() { grep -Fxq -- "$1" <<<"$labels"; }
+
+  # As in tuios-sesh, index all running sessions once, including the hidden current one.
+  local -A labels=()
+  while IFS= read -r name; do
+    [[ -n "$name" ]] && labels["$name"]=1
+  done < <(jq -r '.sessions[].label' <<<"$sessions")
+  has_session() { [[ -n "$1" && -n "${labels[$1]:-}" ]]; }
 
   jq -r --arg current "$current" \
     '.sessions[] | select(.session_id != $current) | ["rex", .label, "", .session_id] | @tsv' <<<"$sessions"
