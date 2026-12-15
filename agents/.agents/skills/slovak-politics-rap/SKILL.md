@@ -1,6 +1,6 @@
 ---
 name: slovak-politics-rap
-description: Turn Slovak political news into an original Bratislava crew-rap song on Suno. Use for explicit runs of this job. Return a Suno link by default. Download an illustrated video for chat or publish it on YouTube only when requested.
+description: Turn the week's Slovak political news into an original Bratislava crew-rap news bulletin on Suno. Use for explicit runs of this job. Return a Suno link by default. Download an illustrated video for chat or publish it on YouTube only when requested.
 ---
 
 # Slovak politics rap
@@ -25,26 +25,31 @@ Use `Europe/Bratislava` for editorial dates. Keep each song's files in its own f
 
 ### Research and write
 
-For a fresh song, check recent lyrics when available. Pick a different lead story if the news supports it. If a story continues, build around the new development. Write a new hook, verses and punchlines from scratch unless the operator asks for a revision. Give the track its own opening and arrangement.
+The song is a rapped news bulletin. It covers several stories and tells them straight. About nine lines in ten carry facts: who did what, on which day, with which number. The rest is the hook, the handoffs between stories and a closing line.
 
-1. Start with verified Slovak political developments that happened yesterday. Build the verses from yesterday's news when it provides enough substance. On a quiet day, add the strongest relevant developments from the seven local calendar days ending yesterday. Use each event's actual date even if the story was published later.
-2. Verify each material claim using a primary record and independent reporting where available, or two genuinely independent reliable reports. For example, check a vote against the Národná rada SR record and confirm the political context with an independent Slovak newsroom. Several outlets reprinting the same wire story count as one source. Record event dates, primary links, and reporting links in `sources.md`. If nothing substantial can be verified, report that and stop before spending Suno credits.
-3. Give each verse a clear angle on the news. Establish who did what early. Give the listener one more piece of the story that makes the joke land, such as a consequence, a telling number or a past decision. Work it into the setup, keeping the bars short and the punchline intact. Keep proposals, votes, enacted laws, allegations, and findings distinct. Attribute disputed claims and cut generic filler.
-4. Write in idiomatic Slovak with Bratislava crew-rap phrasing. Build the verses around audible end rhymes in pairs. Use natural slant rhymes where they flow better and add internal rhyme when it fits. Aim for one short line per bar with room to breathe. Split a long thought over two rhyming lines or drop a secondary detail if the bar sounds rushed. Let the rhythm and rhyme guide the phrasing.
-5. Write a short, repeatable, rhyming chorus about the lead story or the concrete connection between stories. Give it more room for melody, metaphor, and satire.
-6. Save the title and lyrics in `lyrics.txt` with markers such as `[Verse 1]`, `[Chorus]`, and `[Verse 2]`. Check factual claims against `sources.md`. Scan the lyrics over a four-beat count at the intended tempo and rewrite crowded bars, forced word order, and rhymes that work only on paper.
+For a fresh song, check recent lyrics when available. Lead with stories the last song did not cover. If a story continues, report only the new development. Write a new hook and new verses from scratch unless the operator asks for a revision.
+
+1. Collect verified Slovak political developments from the seven local calendar days ending yesterday. Favour the most recent days. Pick five to seven separate stories, such as votes, vetoes, government decisions, statements that drew a response, polls and foreign policy. Use each event's actual date even if the story was published later.
+2. Where subagents are available, start two independent researchers on the most capable model while you research yourself. Give each the date window and these rules. Each returns its own verified story list with sources and its own draft lyrics. Combine the three results into one text and keep the best lines.
+3. Verify each material claim using a primary record and independent reporting where available, or two genuinely independent reliable reports. For example, check a vote against the Národná rada SR record and confirm the political context with an independent Slovak newsroom. Several outlets reprinting the same wire story count as one source. Drop stories that only one source supports and list them as omitted. Record event dates, primary links and reporting links in `sources.md`. If nothing substantial can be verified, report that and stop before spending Suno credits.
+4. Group related stories into three verses. Open each story with the day and the actor, then give the decision, the number and the response. Keep proposals, votes, enacted laws, allegations and findings distinct. Attribute disputed claims to the person who made them and include the other side's answer. Cut commentary, jokes and filler that carry no information.
+5. Write in idiomatic Slovak with Bratislava crew-rap phrasing. Make every line long and dense, at 14 to 17 syllables, so that it fills one bar at 92–96 BPM and has to be rapped fast. Short lines make the song slow.
+6. Rhyme in strict couplets (AABBCCDD). Each pair of consecutive lines ends in a full rhyme that is heard, such as `rukou / zárukou`, `ráno / áno` or `zrušená / schválená`. Reject slant pairs like `rukou / záruku` or `Fico / ticho`. To make a rhyme work, change the word order or drop a secondary detail. Never change a fact, a number or an attribution for a rhyme.
+7. Write for the ear. Spell numbers out as words. Replace acronyms and party abbreviations with a spoken form, such as `progresívci` for PS.
+8. Use this structure: `[Verse 1]` with 12 lines, `[Chorus]` with 4, `[Verse 2]` with 12, `[Chorus]`, `[Verse 3]` with 12, `[Chorus]`. The chorus is also two rhymed couplets. It names the week's lead story and one or two figures, such as a vote count or poll numbers. End the last verse with the date range.
+9. Save the title and lyrics in `lyrics.txt` with those markers. Before generating, check every factual line against `sources.md`, count the syllables of each line and read each couplet's two end words aloud. Rewrite any line that is too short and any pair that does not rhyme cleanly.
 
 ### Generate the song
 
-Use the official Suno MCP exclusively. Follow [Suno generation](references/production.md#suno-generation) with the supplied lyrics and style below. Generate one batch and select the first clip. Where MCP playback or alignment is available, check that the rhymes, names, dates and events come through clearly.
+Use the official Suno MCP exclusively. Follow [Suno generation](references/production.md#suno-generation) with the supplied lyrics and style below. Generate one batch and select the first clip. Where MCP playback or alignment is available, check that every line is sung in the written order and that the rhymes, names, dates and numbers come through clearly.
 
 **In Create mode, stop here.** Return the title linked to the playable clip's `song_url`. If Suno supplies no link, return the title and clip ID. Never call `audio_download` in Create mode, even to check availability. Skip artwork, thumbnails, rendering and publication.
 
 ### Suno style prompt
 
-Use the H16 reference for its Bratislava crew dynamic. On group tracks, distinct MCs trade compact verses and shift the energy between handoffs. The crew has used both classic hip-hop and newer production across its records. For this series, use a midtempo version of that sound. [H16 interview in Populár](https://www.popular.sk/h16-nech-vas-sila-sprevadza-rozhovor)
+Use the H16 reference for its Bratislava crew dynamic. On group tracks, distinct MCs trade compact verses and shift the energy between handoffs. For this series the MCs deliver the news like anchors, fast and on the beat. [H16 interview in Populár](https://www.popular.sk/h16-nech-vas-sila-sprevadza-rozhovor)
 
-> Original Slovak-language Bratislava crew rap, 88–92 BPM. Punchy boom-bap kick and dry snare, rolling low bass, sparse minor-key piano or synth, and subtle scratches at the verse handoffs. Two distinct original MC voices with a relaxed, single-time flow. Give each short line about one bar, leave a breath between thoughts, and let the rhyming words land clearly. Use the supplied lyrics, with clear Slovak diction and vocals up front. Let the chorus open up melodically with doubled responses. Play the intro, outro, and extra bars as instrumentals.
+> Original Slovak-language Bratislava crew rap news bulletin, 92–96 BPM. Punchy boom-bap kick and dry snare, rolling low bass, sparse minor-key piano or synth, subtle scratches at the verse handoffs. Two distinct original MC voices trading verses like news anchors, with a tight, dense sixteenth-note flow. Every lyric line fills exactly one bar, packed with syllables, rapped fast and on the beat with almost no pause between lines. The lyrics are rhymed couplets: land hard on the last word of every line so each pair of end rhymes is clearly heard. Matter-of-fact, urgent, confident delivery, never laid-back. Use the supplied lyrics exactly, with very clear Slovak diction so names and numbers are understood, vocals up front. The chorus is a chanted, melodic hook with doubled responses. Instrumental intro of four bars at most, then straight into the first verse. Play the outro as an instrumental.
 
 Send the sound description to Suno. Use original lyrics, melodies, and voices. Suno may flag artist names or public figures. If it rejects factual lyrics, follow its guidance and preserve accuracy when rewriting around an office or institution. [Suno moderation](https://help.suno.com/en/articles/3198209)
 
