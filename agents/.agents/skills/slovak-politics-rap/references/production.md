@@ -1,20 +1,26 @@
 # Production and upload
 
-## Suno export
+## Suno generation
 
 Use the authenticated [official Suno MCP](https://suno.com/mcp) exclusively for generation, playback or alignment, and export. If MCP access is unavailable, preserve the lyrics and any clip ID and report the blocker.
 
 Before generating, check `account_usage.allowed_models`. Choose the highest-quality general-purpose song model available for faithful delivery of the supplied lyrics. Prefer the full model over lightweight or experimental variants. Pass its ID as `model` to `audio_create` unless Suno already defaults to that model. Record the model reported in the first clip's metadata.
 
-Send `lyrics`, `style`, and `title` to `audio_create` with a run-specific idempotency key. Save the first ID returned in `clip_ids` and wait for that clip with `audio_wait`. Reuse the same creation key after a timeout so the retry gets the original batch. If the first clip fails, report its status and keep its ID with the run.
+Send `lyrics`, `style`, and `title` to `audio_create` with a run-specific idempotency key. Reuse the same creation key after a timeout so the retry gets the original batch. Save the first ID in `clip_ids` as the selected clip. Pass all returned IDs to `audio_wait` in `ids`. Wait for playback in Create mode or completion for export. If still pending, repeat `audio_wait`. If the selected clip fails, report its status and keep its ID with the run.
 
-Reuse a valid local export of that clip on resume. For a new export, call `audio_download` for the first clip with `format: "mp3"` and leave `confirm` unset. The operator has authorized one download credit per triggered run for that MP3. If Suno answers `requires_credit`, retry the same clip and format with `confirm: true`. While it answers `processing`, retry the same request at the cadence specified by the tool. Save the returned file as `song.mp3` before rendering. If export fails, report the exact status and keep the clip ID for resuming.
+Save the selected clip's `song_url`. If missing, check `audio_retrieve` for that ID. In Create mode return the song result and stop before export.
+
+## Suno export
+
+Only Download and Deploy may use a download credit. Limit the run to one credit for the selected song. Reuse a valid local export of that clip on resume.
+
+For a new export, call `audio_download` with the selected ID and `format: "mp3"`, leaving `confirm` unset. If Suno answers `requires_credit`, obtain the approval required by the tool before retrying the same clip and format with `confirm: true`. While it answers `processing`, retry the same request at the cadence specified by the tool. Save the returned file as `song.mp3` before rendering. If export fails, report the exact status and keep the clip ID for resuming.
 
 Check that the track's export rights cover its intended use. A Suno trial download is limited to personal, non-commercial use. Use a qualifying paid export or other documented permission for commercial use. Keep the Suno track ID and export status with the run. [Suno's current download and rights FAQ](https://help.suno.com/en/articles/13614785)
 
 ## Render the MP4
 
-Use a unique folder per trigger. On retry, reuse its source notes, chosen song, reviewed images, timing notes, and verified video.
+Reuse reviewed images, timing notes and any verified video in the song’s run folder.
 
 1. Use `audio_lyrics_alignment` on the selected Suno clip to find the start of each verse and each chorus occurrence. Match a short opening phrase for each section in the order it was actually sung. Use confidently aligned words as anchors. If a cue is missing or unreliable, use Suno MCP playback or ask `audio_listen` for section start times and cross-check them against the vocal entries. Resolve uncertain starts before rendering. Time the images from the performance, since Suno can vary the intro, repeat the chorus, or change the written order.
 2. Save the section starts and image assignments in `sections.tsv`. The first image starts at time zero and covers the intro. Each subsequent image starts at its section's vocal entry. Hold the current image through instrumental gaps and the final one through the outro. Reuse the same chorus image at every chorus occurrence.
@@ -52,11 +58,11 @@ ffmpeg -hide_banner -nostdin -n \
   -t "$audio_duration" -movflags +faststart video.pending.mp4
 ```
 
-Check with `ffprobe` that `video.pending.mp4` has 1920×1080 H.264 video, AAC audio, and a duration matching the source audio within 0.25 seconds. Decode it with `ffmpeg -v error -xerror -i video.pending.mp4 -f null -` to catch damaged streams. Watch the transitions or extract frames on both sides of each cue to verify the intended artwork is on screen at the matching vocal section. Check the first and last frames, then rename the verified file to `video.mp4`. Return it as a playable attachment or an absolute local file link.
+Check with `ffprobe` that `video.pending.mp4` has 1920×1080 H.264 video, AAC audio, and a duration matching the source audio within 0.25 seconds. Decode it with `ffmpeg -v error -xerror -i video.pending.mp4 -f null -` to catch damaged streams. Watch the transitions or extract frames on both sides of each cue to verify the intended artwork is on screen at the matching vocal section. Check the first and last frames, then rename the verified file to `video.mp4`. Return to the Download step for thumbnail and chat delivery.
 
 ## YouTube upload
 
-Use only in upload mode. Use the API uploader on Viktor’s Mac under his macOS account. The Cloud project is `rapove-novinky-uploads`. Its Desktop OAuth client uses the `youtube.upload` and `youtube.readonly` scopes. The script refreshes offline credentials from macOS Keychain (service `slovak-politics-rap.youtube`, account `UCMRc1toI89knx7W_7IXU_Tg`) and checks that `channels.list(mine=true)` returns exactly that ID. A successful `verify` reads channel identity without creating a video. Ordinary uploads require no browser or computer use.
+Use only in Deploy mode. Use the API uploader on Viktor’s Mac under his macOS account. The Cloud project is `rapove-novinky-uploads`. Its Desktop OAuth client uses the `youtube.upload` and `youtube.readonly` scopes. The script refreshes offline credentials from macOS Keychain (service `slovak-politics-rap.youtube`, account `UCMRc1toI89knx7W_7IXU_Tg`) and checks that `channels.list(mine=true)` returns exactly that ID. A successful `verify` reads channel identity without creating a video. Ordinary uploads require no browser or computer use.
 
 Run from the skill folder. For an upload, first write the final Slovak description below to a UTF-8 file in the run folder. Pass the original title and the absolute paths for that run. Request public visibility for all uploads. Use the returned video ID with `videos.list(part=snippet,status)`. Confirm `snippet.channelId` matches the configured channel, `status.uploadStatus` is `processed`, and `status.privacyStatus` is `public`. Return the watch URL after all three match.
 
@@ -78,6 +84,6 @@ Use resumable `videos.insert` with `part=snippet,status`, the verified MP4, and 
 
 - `snippet.title` is the original Slovak title, up to 100 characters. `snippet.defaultLanguage` is `sk`. `snippet.categoryId` is `10` for Music.
 - `snippet.description` gives the date range, a short Slovak summary, and source URLs from `sources.md`. Include `Politická satira. Hudba, vokály a obal boli vytvorené pomocou AI.`
-- `status.privacyStatus` comes from the operator's setup. Set `status.containsSyntheticMedia` to `true` for the AI-generated music. [YouTube AI disclosure guidance](https://support.google.com/youtube/answer/14328491) · [Video resource fields](https://developers.google.com/youtube/data/reference/rest/v3/videos)
+- `status.privacyStatus` is `public`. Set `status.containsSyntheticMedia` to `true` for the AI-generated music. [YouTube AI disclosure guidance](https://support.google.com/youtube/answer/14328491) · [Video resource fields](https://developers.google.com/youtube/data/reference/rest/v3/videos)
 
-Record the resumable upload session securely and persist the returned video ID immediately. Retry interrupted transfers through the same session. If the final response is lost, check that session before uploading again. When a previous attempt may already have succeeded and can't be reconciled, return the local MP4 and report the uncertain status. After an acknowledged upload, report the watch URL, actual visibility, and processing state if available from YouTube. [Resumable upload protocol](https://developers.google.com/youtube/data/guides/using_resumable_upload_protocol)
+Record the resumable upload session securely and persist the returned video ID immediately. Retry interrupted transfers through the same session. If the final response is lost, check that session before uploading again. When a previous attempt may already have succeeded and can't be reconciled, return the local MP4 and report the uncertain status. Verify the acknowledged upload before reporting success. [Resumable upload protocol](https://developers.google.com/youtube/data/guides/using_resumable_upload_protocol)
