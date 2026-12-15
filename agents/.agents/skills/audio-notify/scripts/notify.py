@@ -18,6 +18,8 @@ def main():
     send = sub.add_parser('send')
     send.add_argument('text')
     send.add_argument('--device')
+    send.add_argument('--thread-id', help='Stable conversation ID (defaults to T3CODE_THREAD_ID or CODEX_THREAD_ID with a title)')
+    send.add_argument('--thread-title', help='Short title shared by messages in this conversation')
     send.add_argument('--ttl', type=int, default=300)
     send.add_argument('--wait', type=int, default=0)
     send.add_argument('--key', default=None)
@@ -25,6 +27,11 @@ def main():
     sub.add_parser('pair-code')
     status = sub.add_parser('status'); status.add_argument('id')
     args = parser.parse_args()
+    if args.command == 'send' and (args.thread_id is not None or args.thread_title is not None):
+        if args.thread_id is None:
+            args.thread_id = os.environ.get('T3CODE_THREAD_ID') or os.environ.get('CODEX_THREAD_ID')
+        if not args.thread_id or not (args.thread_title or '').strip():
+            parser.error('Threaded sends require a thread ID and --thread-title')
     config_path = Path(os.environ.get('AUDIO_NOTIFY_CONFIG', '~/.config/audio-notifications/client.json')).expanduser()
     config = json.loads(config_path.read_text())
 
@@ -32,7 +39,7 @@ def main():
         headers = {'Authorization': 'Bearer ' + config['token'], 'Content-Type': 'application/json'}
         if key: headers['Idempotency-Key'] = key
         request = urllib.request.Request(config['url'].rstrip('/') + path, headers=headers,
-                                         data=None if data is None else json.dumps(data).encode())
+                                         data=None if data is None else json.dumps(data, ensure_ascii=False).encode())
         try:
             with urllib.request.urlopen(request, timeout=20) as response: return json.load(response)
         except urllib.error.HTTPError as e:
@@ -47,6 +54,8 @@ def main():
         key = args.key or str(uuid.uuid4())
         print(json.dumps({'idempotencyKey': key}), file=sys.stderr, flush=True)
         payload = {'text': args.text, 'ttlSeconds': args.ttl}
+        if args.thread_id:
+            payload.update(threadId=args.thread_id, threadTitle=args.thread_title.strip())
         if args.device: payload['deviceId'] = args.device
         result = api('/v1/messages', payload, key)
         deadline = time.monotonic() + max(0, args.wait)

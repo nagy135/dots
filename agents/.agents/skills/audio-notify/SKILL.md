@@ -42,10 +42,14 @@ The notification will be spoken aloud on every paired phone unless a device is s
 
 The server is `https://nixpi.tail6650cb.ts.net:8444` (Tailscale required). The phone must be paired, listening, and reachable. Agent credentials live in `~/.config/audio-notifications/client.json` on the Mac and nixpi; never print them or embed them in source/APKs.
 
+Group every spoken update by conversation. Use the same thread ID and short, descriptive title for progress updates, completions, later turns and retries. Keep both in continuation summaries. The title appears above the messages on Android and is never read aloud. Choose a stable task name such as "Android build" (one line, at most 80 characters), omitting secrets and private details. Keep the notification text itself unchanged.
+
+Pass `--thread-title` on every send. The helper uses `T3CODE_THREAD_ID` or, if absent, `CODEX_THREAD_ID`. If neither is available, pass `--thread-id` with the current conversation ID. If the host exposes no suitable ID, generate one UUID once and reuse it for that conversation. IDs accept 1–128 ASCII letters, digits, dots, underscores, colons or hyphens. Never reuse a thread ID across independent conversations. Each distinct message still gets its own idempotency key.
+
 Use the bundled helper (Python 3, standard library only):
 
 ```sh
-python3 scripts/notify.py send 'The build is finished and the tests passed.' --wait 30
+python3 scripts/notify.py send 'The build is finished and the tests passed.' --thread-title 'Android build' --wait 30
 python3 scripts/notify.py devices
 python3 scripts/notify.py status MESSAGE_ID
 ```
@@ -57,8 +61,8 @@ Resolve `scripts/notify.py` relative to this skill folder. `send` accepts `--dev
 REST equivalent:
 
 - `POST /v1/messages`, `Authorization: Bearer API_TOKEN`, `Content-Type: application/json`, `Idempotency-Key: unique-key`.
-- JSON: `{"text":"Your message","ttlSeconds":300}`; optional `deviceId` targets one paired device.
+- JSON: `{"text":"Your message","ttlSeconds":300,"threadId":"CURRENT_THREAD_ID","threadTitle":"Android build"}`; optional `deviceId` targets one paired device.
 - `GET /v1/messages/:id` returns per-device receipts.
 - `GET /v1/devices` lists paired devices and connection state.
 
-For pairing, run `python3 scripts/notify.py pair-code`. It creates a one-use code valid seven days; give that code to the user to enter on the app's single screen. Pairing a replacement installation creates a new device; remove obsolete devices only when requested with authenticated `DELETE /v1/devices/:id`.
+For pairing, run `python3 scripts/notify.py pair-code`. It creates a one-use code valid seven days; give that code to the user to enter in the app's pairing settings. Pairing a replacement installation creates a new device; remove obsolete devices only when requested with authenticated `DELETE /v1/devices/:id`.
