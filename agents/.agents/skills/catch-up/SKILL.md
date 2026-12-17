@@ -15,9 +15,9 @@ Use the current thread and checkout by default. Recover the original problem, th
 4. Check `git rev-list --left-right --count "$base...HEAD"` (behind, ahead). If behind, run `git rebase --no-autostash --no-update-refs "$base"` on the feature branch. Preserve intentional merge commits with `--rebase-merges`. On the base branch itself, only fast-forward to its remote counterpart. If a rebase conflicts, record the affected paths, abort only the rebase you started and verify the pre-rebase HEAD and working tree were restored.
 5. Recheck status and the counts. Only report up to date when the first count is zero. Compare HEAD with the published head and flag unpublished changes. Continue the briefing even if the update was blocked.
 
-## Check the live review
+## Check PR or MR status
 
-Inspect the branch-only commits and `git diff "$base...HEAD"` to see what landed locally. Read the request description, general comments, reviews and unresolved inline discussions with replies across all pages. Check which asks the latest changes already address.
+Inspect the branch-only commits and `git diff "$base...HEAD"` to see what changed locally. Keep all PR/MR access read-only. Read the description and all pages of reviews, general comments and unresolved inline discussions. Check outstanding requests against the latest changes. Mention feedback only when it affects readiness, remaining work or the next decision. Skip comment summaries.
 
 For the published head, check draft/open/closed/merged state, conflicts, required checks, approvals, outstanding change requests and any merge restrictions. A clean local rebase leaves the published PR unchanged. Call it ready only when the host confirms the merge requirements are met. Distinguish no matching PR from unavailable data and name any material unknown.
 
@@ -26,8 +26,8 @@ For the published head, check draft/open/closed/merged state, conflicts, require
 Keep these four sections short. Skip the activity log.
 
 1. **Problem** — One sentence stating what prompted this thread and why it still matters, or what resolved it.
-2. **Current state** — Say what is done, which base was used and whether the local branch is current. Link the PR/MR and give a clear merge verdict with the reason. Then summarize relevant **PR comments** in chat, linking open asks and saying whose move it is.
+2. **Current state** — Say what is done, which base was used and whether the local branch is current. If there is a PR/MR, link it and explain whether it has conflicts and whether it is ready to merge. Give the decisive facts about checks, approvals and restrictions.
 3. **What's left** — Use separate bullets for **Blockers** and **Remaining work**. Name concrete tasks or decisions. Say “None” where verified. Keep optional suggestions out of blockers.
 4. **Next step** — Recommend exactly one specific action or decision for the user. Name the file, check, reviewer or choice when useful. If complete, say no further action is needed.
 
-Stop after the recommendation. Do not push, post comments, resolve threads, merge a request or start implementing the next step as part of catching up.
+Stop after the recommendation. Do not draft or post comments, reply to or resolve threads, push, merge a request or start implementing the next step as part of catching up.
