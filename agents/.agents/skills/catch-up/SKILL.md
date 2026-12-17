@@ -28,6 +28,10 @@ Keep these four sections short. Skip the activity log.
 1. **Problem** — One sentence stating what prompted this thread and why it still matters, or what resolved it.
 2. **Current state** — Say what is done, which base was used and whether the local branch is current. If there is a PR/MR, link it and explain whether it has conflicts and whether it is ready to merge. Give the decisive facts about checks, approvals and restrictions.
 3. **What's left** — Use separate bullets for **Blockers** and **Remaining work**. Name concrete tasks or decisions. Say “None” where verified. Keep optional suggestions out of blockers.
-4. **Next step** — Recommend exactly one specific action or decision for the user. Name the file, check, reviewer or choice when useful. If complete, say no further action is needed.
+4. **Next step** — End with exactly one line under this heading. Start the line with the matching icon and bold the key message.
 
-Stop after the recommendation. Do not draft or post comments, reply to or resolve threads, push, merge a request or start implementing the next step as part of catching up.
+   - ✅ **Done. Nothing left to do.** — Use this exact wording only when the goal is complete and nothing remains pending.
+   - ⏳ **Waiting. No action needed from you.** — Use this wording when progress depends on someone else or a pending check and the user has nothing to do now. Append a short sentence naming who or what is pending.
+   - 👉 **Fix the failing integration test** before requesting another review. — Adapt this example to the one concrete action or decision the user should take now. Name the file, check, reviewer or choice when useful.
+
+Stop after that line. Do not draft or post comments, reply to or resolve threads, push, merge a request or start implementing the next step as part of catching up.
