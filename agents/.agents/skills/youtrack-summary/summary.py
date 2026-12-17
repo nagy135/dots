@@ -6,7 +6,10 @@ Two subcommands, run in order by the youtrack-summary skill:
   summary.py collect --since 2026-12-14 --until 2026-12-15 > data.json
       Scans local git repositories and prints JSON. Pushes come from the
       remote-tracking reflogs ("update by push"), which git writes for every
-      push made from this machine. Commits made in the range but missing from
+      push made from this machine. A push to an existing branch counts old..new
+      minus what a base branch (main, master, develop) already had,
+      so merging or rebasing develop into a feature branch adds nothing. A new
+      branch counts what no other remote ref had. Commits made in the range but missing from
       those pushes (unpushed, pushed later, or a pruned remote branch took
       the push record with it) come from the local HEAD reflogs. Only the
       user's own commits are kept. "ids" lists every YouTrack ID candidate.
@@ -42,6 +45,8 @@ SKIP_DIRS = {"node_modules", ".build", ".next", "dist", "build", "vendor", ".cac
 DEFAULT_ROOTS = [WORK_ROOT, "~/.t3/worktrees"]  # T3 worktrees count when their main checkout is in WORK_ROOT
 YOUTRACK_URL = "https://agile.sensory-minds.com/issue/{}"
 MAX_COMMITS_PER_PUSH = 300
+# branches feature work starts from; staging and production take merges from feature branches, so they are not one
+INTEGRATION_RE = re.compile(r"^(main|master|develop|development|dev)$")
 
 
 def git(gdir, *args, stdin=None):
@@ -222,14 +227,17 @@ def scan_repo(gd, path, s_ts, u_ts, my_names, my_emails):
         return known[sha]
 
     def pushed_set(ref, old, new, ts):
+        refs = (set(timeline) | set(remote_now)) - {ref}
         if old != ZERO and exists(old):
-            revs = git(gd, "rev-list", f"--max-count={MAX_COMMITS_PER_PUSH}", f"{old}..{new}").split()
+            # an existing branch: old..new, minus what a base branch already had, so merging
+            # or rebasing develop into a feature branch does not re-report develop's commits
+            refs = {r for r in refs if INTEGRATION_RE.match(r.split("/", 1)[-1])}
+            excl = [old]
         else:
             # a new branch: everything not on another remote ref just before the push
-            refs = (set(timeline) | set(remote_now)) - {ref}
-            excl = [v for r in refs if not r.endswith("/HEAD") and (v := value_before(r, ts)) and exists(v)]
-            revs = git(gd, "rev-list", f"--max-count={MAX_COMMITS_PER_PUSH}", new, "--not", *excl).split()
-        return revs
+            excl = []
+        excl += [v for r in refs if not r.endswith("/HEAD") and (v := value_before(r, ts)) and exists(v)]
+        return git(gd, "rev-list", f"--max-count={MAX_COMMITS_PER_PUSH}", new, "--not", *excl).split()
 
     pushes_in, pushes_after = [], []
     for ref, entries in timeline.items():
@@ -288,7 +296,7 @@ def scan_repo(gd, path, s_ts, u_ts, my_names, my_emails):
         own = [s for s in revs if s in info and mine(info[s])]
         others += len([s for s in revs if s in info and not mine(info[s])])
         non_merge = [s for s in own if len(info[s]["parents"]) < 2]
-        for s in (non_merge or own):
+        for s in non_merge:
             c = commits.setdefault(s, {"sha": s, "time": ts, "status": "pushed", "branches": {}})
             c["time"] = min(c["time"], ts)
             c["branches"].setdefault(branch, ts)

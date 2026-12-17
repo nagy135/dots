@@ -111,7 +111,7 @@ Put every file in this session's scratchpad directory when one is listed, otherw
 
 ## How the repository scan works
 
-`git push` writes an `update by push` entry with a timestamp into the remote-tracking ref's reflog. For an existing branch, the pushed commits are `old..new`. For a new branch, they are the commits that no other remote ref contained just before the push; each ref's earlier value comes from its own reflog. Commits made in the range come from the HEAD reflogs of the main checkout and every worktree. Amended and rebased-away commits are skipped. A repository counts when its main checkout lies in `~/Code/sensory-minds`; T3 worktrees are resolved to their main checkout first.
+`git push` writes an `update by push` entry with a timestamp into the remote-tracking ref's reflog. For an existing branch, the pushed commits are `old..new`, minus any commit a base branch (`main`, `master`, `develop`, `development`, `dev`) already contained just before the push; merging or rebasing `develop` into a feature branch therefore re-reports nothing, and releasing commits already on `develop` to `main` adds nothing either, while merging feature commits into `develop` still counts. For a new branch, they are the commits that no other remote ref contained just before the push; each ref's earlier value comes from its own reflog. Commits made in the range come from the HEAD reflogs of the main checkout and every worktree. Amended and rebased-away commits are skipped. A repository counts when its main checkout lies in `~/Code/sensory-minds`; T3 worktrees are resolved to their main checkout first.
 
 ## Rules
 
