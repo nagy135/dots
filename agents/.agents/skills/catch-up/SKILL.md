@@ -1,0 +1,33 @@
+---
+name: catch-up
+description: Rebase the current branch on its latest base and briefly explain why this thread exists, PR or MR readiness, blockers and one recommended next step. Use when asked to catch up on a development thread or branch and bring it up to date. Skip for read-only summaries.
+---
+
+# Catch Up
+
+Use the current thread and checkout by default. Recover the original problem, the last decision and any unfinished work from the conversation. Check those against the actual changes and live review before answering.
+
+## Bring the branch up to date
+
+1. Read the repo instructions. Check `git status --short --branch`, the current branch, upstream and remotes. Record the starting HEAD. Run `git fetch origin` on every catch-up.
+2. Find the GitHub PR or GitLab MR from the thread or by source repository and branch. Verify the match. Use its actual target, including a parent branch in a stack. Without a request, use the branch this work started from when known, then the repo integration branch (usually `origin/develop`), then the verified origin default (e.g. `origin/main` or `origin/master`). For a fork, fetch the base from the target repository. Set `$base` to the freshly fetched tip of that branch.
+3. If the fetch failed, the target is ambiguous, HEAD is detached, the checkout is dirty or another Git operation is active, leave the checkout alone and continue the briefing. Never reset, stash or switch away from the user's work. Check the published source branch separately. If it advanced, fast-forward with `git merge --ff-only "$source"` using the matching remote ref. If it has diverged, check for equivalent patches from a previous rebase and pause the update if remote work would be missed.
+4. Check `git rev-list --left-right --count "$base...HEAD"` (behind, ahead). If behind, run `git rebase --no-autostash --no-update-refs "$base"` on the feature branch. Preserve intentional merge commits with `--rebase-merges`. On the base branch itself, only fast-forward to its remote counterpart. If a rebase conflicts, record the affected paths, abort only the rebase you started and verify the pre-rebase HEAD and working tree were restored.
+5. Recheck status and the counts. Only report up to date when the first count is zero. Compare HEAD with the published head and flag unpublished changes. Continue the briefing even if the update was blocked.
+
+## Check the live review
+
+Inspect the branch-only commits and `git diff "$base...HEAD"` to see what landed locally. Read the request description, general comments, reviews and unresolved inline discussions with replies across all pages. Check which asks the latest changes already address.
+
+For the published head, check draft/open/closed/merged state, conflicts, required checks, approvals, outstanding change requests and any merge restrictions. A clean local rebase leaves the published PR unchanged. Call it ready only when the host confirms the merge requirements are met. Distinguish no matching PR from unavailable data and name any material unknown.
+
+## Brief the user
+
+Keep these four sections short. Skip the activity log.
+
+1. **Problem** — One sentence stating what prompted this thread and why it still matters, or what resolved it.
+2. **Current state** — Say what is done, which base was used and whether the local branch is current. Link the PR/MR and give a clear merge verdict with the reason. Then summarize relevant **PR comments** in chat, linking open asks and saying whose move it is.
+3. **What's left** — Use separate bullets for **Blockers** and **Remaining work**. Name concrete tasks or decisions. Say “None” where verified. Keep optional suggestions out of blockers.
+4. **Next step** — Recommend exactly one specific action or decision for the user. Name the file, check, reviewer or choice when useful. If complete, say no further action is needed.
+
+Stop after the recommendation. Do not push, post comments, resolve threads, merge a request or start implementing the next step as part of catching up.
