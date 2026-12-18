@@ -1,0 +1,3 @@
+interface:
+  display_name: "Agents Branching"
+  short_description: "Trace when T3 agents branch out and return"

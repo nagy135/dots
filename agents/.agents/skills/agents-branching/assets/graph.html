@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent branching</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:var(--foreground,#202732);font:13px/1.45 var(--font-sans,system-ui)}
+.muted,small{color:var(--muted-foreground,#78808c)}
+header,nav,#summary,.detail{display:flex;align-items:center;flex-wrap:wrap;gap:6px 15px}
+header{justify-content:space-between}
+#summary b{font-size:17px;font-variant-numeric:tabular-nums}
+button{color:inherit;font:inherit;cursor:pointer;background:transparent;border:1px solid var(--border,#dadfe6);border-radius:7px;padding:4px 8px}
+button:hover,button[aria-pressed=true]{background:var(--secondary,#edf1f7);border-color:var(--ring,#6595bd)}
+nav{gap:4px;flex-wrap:nowrap;overflow-x:auto;padding:9px 1px}
+nav button{white-space:nowrap;font-size:12px}
+#window{overflow:auto;max-height:900px;border-block:1px solid var(--border,#dadfe6)}
+#graph{position:relative;margin:auto}
+#graph>*{position:absolute}
+svg{inset:0;pointer-events:none}
+.node{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;line-height:1.25;font-size:11px;padding:3px}
+.node>*{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node b{font-size:12px;letter-spacing:-.25px}
+.node small,.time{font-variant-numeric:tabular-nums;font-size:10.5px}
+.agent{border-color:color-mix(in srgb,var(--tone) 55%,transparent);background:color-mix(in srgb,var(--tone) 8%,transparent)}
+.agent[aria-pressed=true],.agent:hover{outline:2px solid var(--tone);outline-offset:1px}
+.parent{background:var(--secondary,#edf1f7);border-color:var(--border,#dadfe6);font-weight:600}
+.parent small{font-weight:500;letter-spacing:.7px;font-size:9px;text-transform:uppercase}
+.caption{text-align:center;font-size:11px;top:10px}
+.caption b{display:block;font-size:12px}
+.detail{margin:10px 0 4px;gap:3px 10px;overflow-wrap:anywhere}
+#timing{margin:8px 0;max-height:390px;overflow:auto}
+.bar{display:grid;grid-template-columns:104px 1fr 64px;align-items:center;text-align:left;width:100%;gap:8px;border-color:transparent;font-size:11px}
+.bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{background:var(--secondary,#edf1f7);height:8px;border-radius:4px}
+.track i{display:block;min-width:2px;height:100%;border-radius:4px;background:var(--tone)}
+footer{font-size:11px;margin:6px 0}
+[hidden]{display:none}
+</style>
+<header><div id="summary"></div><button id="toggle" aria-expanded="false">Show timing</button></header>
+<nav aria-label="Jump to round"></nav>
+<div id="window" tabindex="0" aria-label="Agent branching graph, ordered left to right"><div id="graph"></div></div>
+<div class="detail" id="detail" aria-live="polite"></div>
+<div class="muted" id="dates"></div>
+<div id="timing" hidden></div>
+<footer class="muted"></footer>
+<script>
+const data = __HISTORY__;
+const $ = s => document.querySelector(s);
+const graph = $('#graph'), frame = $('#window'), timing = $('#timing');
+const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+graph.append(svg);
+function add(parent,tag,text,cls=''){
+  const el=document.createElement(tag);
+  el.textContent=text;
+  el.className=cls;
+  parent.append(el);
+  return el;
+}
+function stat(n,label){
+  const el=add($('#summary'),'span','');
+  add(el,'b',n);
+  el.append(' '+label);
+}
+stat(data.agents,data.agents===1?'agent':'agents');
+if(data.agents!==data.assignments) stat(data.assignments,'assignments');
+if(data.nested) stat(data.nested,'nested');
+stat(data.waves.length,data.waves.length===1?'round':'rounds');
+stat(data.peak,'at peak');
+const clock=t=>new Date(t).toLocaleTimeString('en-GB',{hour12:false});
+const date=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+const stamp=t=>date(t)+' '+new Date(t).getFullYear()+' · '+clock(t);
+function duration(ms){
+  const s=Math.round(ms/1000);
+  return s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':s>=60?Math.floor(s/60)+'m '+s%60+'s':s+'s';
+}
+function model(m){
+  return m.replace(/^claude-(\w+)-(\d+)-(\d+)$/,(_,n,a,b)=>n[0].toUpperCase()+n.slice(1)+' '+a+'.'+b)
+          .replace(/^gpt-([\d.]+)-(\w+)$/,(_,v,n)=>'GPT '+v+' '+n[0].toUpperCase()+n.slice(1));
+}
+const colors=new Map();
+function tone(t){
+  if(t.end && t.status!=='completed') return 'var(--destructive,#cf6357)';
+  if(!colors.has(t.model)) colors.set(t.model,1+colors.size%6);
+  return 'var(--chart-'+colors.get(t.model)+',#3286ac)';
+}
+const label=t=>'#'+t.agent+(t.repeat?' ↻':'')+' '+(t.title.replace(/^\/root\//,'')||'Agent');
+const endOf=wave=>wave.every(t=>t.end)?wave.map(t=>t.end).sort().at(-1):null;
+const tabs=[], entries=[];
+let selected=0, active;
+function select(index,task){
+  selected=index;
+  active=task;
+  for(const [i,tab] of tabs.entries()) tab.setAttribute('aria-pressed',i===index);
+  for(const [t,el] of entries) el.setAttribute('aria-pressed',t===task);
+  const detail=$('#detail');
+  detail.replaceChildren();
+  add(detail,'b',label(task));
+  add(detail,'span',task.model+' · '+(task.origin==='provider_native'?'native':'T3 delegate')+' · '+task.status,'muted');
+  $('#dates').textContent=stamp(task.start)+' → '+(task.end?
+    (date(task.start)===date(task.end)?clock(task.end):stamp(task.end))+'  ('+duration(Date.parse(task.end)-Date.parse(task.start))+')':'no finish recorded');
+  if(timing.hidden) return;
+  timing.replaceChildren();
+  const items=entries.filter(e=>e[2]===index).map(e=>e[0]).sort((a,b)=>a.start.localeCompare(b.start));
+  const first=Date.parse(items[0].start), last=Math.max(...items.map(t=>t.end?Date.parse(t.end):Date.now()));
+  const pos=t=>100*(t-first)/Math.max(last-first,1);
+  add(timing,'small','Round '+(index+1)+' · '+clock(first)+' – '+clock(last)+' · '+duration(last-first));
+  for(const t of items){
+    const row=add(timing,'button','','bar');
+    row.setAttribute('aria-pressed',t===task);
+    row.title=label(t)+' · '+t.model;
+    add(row,'span',label(t));
+    const bar=add(add(row,'span','','track'),'i','');
+    const start=Date.parse(t.start), end=t.end?Date.parse(t.end):last;
+    bar.style.setProperty('--tone',tone(t));
+    bar.style.marginLeft=pos(start)+'%';
+    bar.style.width=(pos(end)-pos(start))+'%';
+    add(row,'span',t.end?duration(end-start):t.status,'time');
+    row.onclick=()=>select(index,t);
+  }
+}
+$('#toggle').onclick=()=>{
+  timing.hidden=!timing.hidden;
+  $('#toggle').setAttribute('aria-expanded',!timing.hidden);
+  $('#toggle').textContent=timing.hidden?'Show timing':'Hide timing';
+  select(selected,active);
+};
+// A row is a sequence of forks. Each fork stacks whole child rows, including descendants.
+const P=62,A=106,G=21,H=68;
+function layout(task,waves,root=false){
+  const head=root?P:A;
+  let width=head,height=H,previous=task.model;
+  const forks=waves.map(wave=>{
+    const rows=wave.map(t=>layout(t,t.children));
+    const w=Math.max(...rows.map(r=>r.width)), h=rows.reduce((s,r)=>s+r.height+9,-9);
+    const parent=root?wave[0].parent:task.model;
+    const change=parent && parent!==previous;
+    previous=parent;
+    width+=2*G+w+P+(change?P+G:0);
+    height=Math.max(height,h);
+    return {rows,w,h,parent,change,end:endOf(wave)};
+  });
+  return {task,root,head,forks,width,height};
+}
+function box(x,y,w,h,cls,title){
+  const el=add(graph,'button','','node '+cls);
+  Object.assign(el.style,{left:x+'px',top:(y-h/2)+'px',width:w+'px',height:h+'px'});
+  el.title=title;
+  el.setAttribute('aria-label',title);
+  return el;
+}
+function parent(x,y,name,role,when){
+  const text=(name||'Unknown')+' · '+role+(when?' · '+stamp(when):'');
+  const el=box(x,y,P,58,'parent',text);
+  add(el,'small',role);
+  const parts=model(name||'Unknown').split(' ');
+  add(el,'b',parts.slice(0,-1).join(' ')||parts[0]);
+  if(parts.length>1) add(el,'span',parts.at(-1));
+  el.onclick=()=>{
+    for(const [,button] of entries) button.setAttribute('aria-pressed',false);
+    $('#detail').textContent=text;
+    $('#dates').textContent='';
+  };
+}
+function edge(x,y,x2,y2,color,dash=false){
+  const line=document.createElementNS(svg.namespaceURI,'path'), mid=(x+x2)/2;
+  line.setAttribute('d','M'+x+' '+y+' C'+mid+' '+y+' '+mid+' '+y2+' '+x2+' '+y2);
+  line.setAttribute('fill','none');
+  line.setAttribute('stroke',color);
+  line.setAttribute('stroke-width',1.6);
+  line.setAttribute('opacity',.76);
+  if(dash) line.setAttribute('stroke-dasharray','3 3');
+  svg.append(line);
+}
+function draw(row,x,y,index){
+  const t=row.task;
+  if(row.root) parent(x,y,t.model,'Start',t.start);
+  else{
+    const el=box(x,y,A,H,'agent',label(t)+' · '+t.model+' · '+t.status);
+    el.style.setProperty('--tone',tone(t));
+    add(el,'b',model(t.model));
+    add(el,'span',label(t));
+    add(el,'small',t.status==='completed'&&t.end?
+      clock(t.start)+' · '+duration(Date.parse(t.end)-Date.parse(t.start)):t.status);
+    el.onclick=()=>select(index,t);
+    entries.push([t,el,index]);
+  }
+  x+=row.head;
+  row.forks.forEach((f,i)=>{
+    const round=row.root?i:index, start=f.rows[0].task.start;
+    if(f.change){
+      edge(x,y,x+G,y,'currentColor',true);
+      parent(x+G,y,f.parent,'Switch',start);
+      x+=G+P;
+    }
+    const right=x+2*G+f.w;
+    if(row.root){
+      const caption=add(graph,'div','','caption');
+      Object.assign(caption.style,{left:x+'px',width:(right-x)+'px'});
+      add(caption,'b','Round '+(i+1)+' · '+f.rows.length+(f.rows.length===1?' task':' tasks'));
+      add(caption,'span',date(start)+' · '+clock(start),'muted');
+      const tab=add($('nav'),'button','R'+(i+1)+' · '+f.rows.length);
+      tabs.push(tab);
+      const center=(x+right)/2;
+      tab.onclick=()=>{
+        frame.scrollLeft=center-frame.clientWidth/2;
+        frame.scrollTop=y-frame.clientHeight/2;
+        select(i,f.rows[0].task);
+      };
+    }
+    let top=y-f.h/2;
+    for(const child of f.rows){
+      const cx=x+G+(f.w-child.width)/2,cy=top+child.height/2;
+      edge(x,y,cx,cy,tone(child.task));
+      draw(child,cx,cy,round);
+      if(child.task.end) edge(cx+child.width,cy,right,y,tone(child.task),child.task.status!=='completed');
+      top+=child.height+9;
+    }
+    if(f.end) parent(right,y,f.parent,'Return',f.end);
+    else if(f.rows.some(r=>r.task.end)) parent(right,y,f.parent,'Partial',null);
+    x=right+P;
+  });
+}
+const tree=layout(data,data.waves,true);
+const width=tree.width+6,height=tree.height+65;
+graph.style.width=width+'px';
+graph.style.height=height+'px';
+svg.setAttribute('width',width);
+svg.setAttribute('height',height);
+draw(tree,3,53+tree.height/2,0);
+new ResizeObserver(()=>{ $('nav').hidden=width<=frame.clientWidth; }).observe(frame);
+frame.scrollTop=(height-frame.clientHeight)/2;
+$('#toggle').hidden=!entries.length;
+if(entries.length){
+  select(0,entries[0][0]);
+  $('footer').textContent='Select a node for details. Rounds group overlapping assignments. Returns mark finishes. Times in '+Intl.DateTimeFormat().resolvedOptions().timeZone+'.';
+}else{
+  $('#detail').textContent='No delegations recorded for this thread.';
+}
+</script>
+</html>
