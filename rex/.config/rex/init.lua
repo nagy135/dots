@@ -1,8 +1,8 @@
 -- Rex keybindings migrated from kitty 0.51.1.
 -- Source: ~/Code/nix-hosts/darwin/home/kitty.nix (keybindings) on top of kitty's built-in
 -- keymap. kitty_mod = ctrl+shift. kitty "window" = Rex pane.
--- Rex defaults kept on purpose: cmd+k (session picker), cmd+w (close pane),
--- shift+cmd+d (split down), cmd+n (new session).
+-- Rex defaults kept on purpose: cmd+w (close pane), shift+cmd+d (split down),
+-- cmd+n (new session).
 
 -- kitty.nix: "kitty_mod+s" = "goto_session"
 rex.bind("ctrl+shift+s", "session.switch")
@@ -42,6 +42,7 @@ rex.bind("ctrl+shift+delete", "com.superlogical.terminal.reset") -- clear_termin
 rex.bind("alt+cmd+r", "com.superlogical.terminal.reset")         -- clear_terminal reset active
 
 -- App
+rex.bind("cmd+k", "client.palette.toggle")
 rex.bind("ctrl+shift+f3", "client.palette.toggle")  -- command_palette
 rex.bind("ctrl+shift+f5", "client.config.reload")   -- load_config_file
 rex.bind("ctrl+cmd+,", "client.config.reload")      -- load_config_file
@@ -372,7 +373,7 @@ rex.bind("`>r", "client.config.reload")
 rex.bind("`>ctrl+c", "client.config.reload")
 
 -- Terminal font, as in kitty/Ghostty. It's an app setting, so run this once from
--- the command palette (shift+cmd+p, "Use Mononoki Nerd Font"). Rex has no
+-- the command palette (cmd+k, "Use Mononoki Nerd Font"). Rex has no
 -- setting for the interface font; the UI always uses the system font.
 rex.action{
   name = "use_mononoki",
