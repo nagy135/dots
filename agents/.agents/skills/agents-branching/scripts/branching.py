@@ -2,6 +2,7 @@
 """Build a self-contained delegation graph from a read-only T3 v2 snapshot."""
 
 import argparse
+import base64
 import json
 import os
 import sqlite3
@@ -11,6 +12,36 @@ from contextlib import closing
 from pathlib import Path
 
 DEFAULT_DB = Path.home() / ".t3/userdata/statev2.sqlite"
+ASSETS = Path(__file__).resolve().parents[1] / "assets"
+ICON_URL = "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.107.0/icons/"
+LOGOS = {
+    "openai": "OpenAI", "claude-color": "Claude", "gemini-color": "Gemini",
+    "meta-color": "Meta", "grok": "Grok", "aionlabs": "Aion Labs", "reflection": "Reflection",
+    "codex-color": "Codex", "openrouter": "OpenRouter", "opencode": "OpenCode",
+    "antigravity-color": "Antigravity", "cursor": "Cursor", "kiro-color": "Kiro",
+    "muse-color": "Muse", "pi": "Pi",
+}
+
+
+def logos(model, provider):
+    """Model family first, then the routing service and T3 driver, without duplicates."""
+    *route, name = (model or "").lower().split("/")
+    family = name.split("-")[0]
+    primary = {
+        "gpt": "openai", "o1": "openai", "o3": "openai", "o4": "openai",
+        "claude": "claude-color", "opus": "claude-color", "fable": "claude-color",
+        "sonnet": "claude-color", "haiku": "claude-color", "gemini": "gemini-color",
+        "llama": "meta-color", "grok": "grok",
+    }.get(family)
+    if route:
+        primary = {"openai": "openai", "anthropic": "claude-color", "google": "gemini-color",
+                   "meta": "meta-color", "meta-llama": "meta-color", "x-ai": "grok",
+                   "aion-labs": "aionlabs", "reflection": "reflection"}.get(route[-1], primary)
+    driver = {"codex": "codex-color", "claudeAgent": "claude-color",
+              "antigravity": "antigravity-color", "kiro": "kiro-color",
+              "muse": "muse-color"}.get(provider, provider)
+    marks = [primary, *reversed(route), driver]
+    return list(dict.fromkeys(mark for mark in marks if mark in LOGOS))
 
 
 def rounds(tasks):
@@ -52,7 +83,7 @@ def run_models(db, thread):
                          WHERE p.run_attempt_id = json_extract(r.payload_json, '$.activeAttemptId')
                          ORDER BY p.ordinal LIMIT 1),
                         json_extract(r.payload_json, '$.modelSelection.model')),
-               json_extract(r.payload_json, '$.delegatedTaskId')
+               r.provider, json_extract(r.payload_json, '$.delegatedTaskId')
         FROM orchestration_v2_projection_runs r
         WHERE r.thread_id = ? ORDER BY r.ordinal
     """, (thread,)).fetchall()
@@ -60,15 +91,15 @@ def run_models(db, thread):
 
 def history(db, thread):
     root = db.execute("""
-        SELECT created_at, json_extract(payload_json, '$.modelSelection.model')
+        SELECT created_at, json_extract(payload_json, '$.modelSelection.model'), default_provider
         FROM orchestration_v2_projection_threads
         WHERE thread_id = ? AND deleted_at IS NULL
     """, (thread,)).fetchone()
     if not root:
         raise ValueError("Thread unavailable in this local T3 database.")
     runs = run_models(db, thread)
-    models = {run: model for run, _, model, _ in runs}
-    start, model = runs[0][1:3] if runs else root
+    models = {run: (model, driver) for run, _, model, driver, _ in runs}
+    start, model, driver = runs[0][1:4] if runs else root
     tasks = []
     seen = {thread}
 
@@ -80,16 +111,16 @@ def history(db, thread):
             SELECT subagent_id, child_thread_id, run_id, started_at, completed_at, status,
                    origin, json_extract(payload_json, '$.title'),
                    coalesce(json_extract(payload_json, '$.model'),
-                            json_extract(payload_json, '$.modelSelection.model'))
+                            json_extract(payload_json, '$.modelSelection.model')), provider
             FROM orchestration_v2_projection_subagents
             WHERE thread_id = ? ORDER BY started_at, subagent_id
         """, (parent,))
-        for key, child, run, begin, end, status, origin, title, name in rows:
+        for key, child, run, begin, end, status, origin, title, name, provider in rows:
             if not begin:
                 raise ValueError("T3 has an undated delegation. Cannot order this history reliably.")
             task = dict(key=key, agent=child or key, start=begin, end=end, status=status,
                         origin=origin, title=(title or "")[:160], model=name or "Unknown",
-                        children=[])
+                        provider=provider, children=[])
             if owners:
                 # A child can be called back. Attach its work to the matching interval.
                 owner = next((o for o in reversed(owners)
@@ -98,7 +129,9 @@ def history(db, thread):
                     raise ValueError("A nested delegation falls outside its parent assignments.")
                 owner["children"].append(task)
             else:
-                task["parent"] = models.get(run) or model
+                parent_model, parent_driver = models.get(run, (model, driver))
+                task["parent"] = parent_model or model
+                task["parentLogos"] = logos(task["parent"], parent_driver)
                 direct.append(task)
             tasks.append(task)
             if child:
@@ -109,7 +142,7 @@ def history(db, thread):
                 # The launch model may be an alias. Later assignments have their own run IDs.
                 child_runs = run_models(db, child)
                 if child_runs:
-                    executed = {key: name for _, _, name, key in child_runs if key}
+                    executed = {key: name for _, _, name, _, key in child_runs if key}
                     executed.setdefault(assignments[0]["key"], child_runs[0][2])
                     for task in assignments:
                         task["model"] = executed.get(task["key"]) or task["model"]
@@ -120,12 +153,13 @@ def history(db, thread):
     agents = {}
     for task in sorted(tasks, key=lambda t: t["start"]):
         del task["key"]
+        task["logos"] = logos(task["model"], task.pop("provider"))
         agent = task["agent"]
         task["repeat"] = agent in agents
         task["agent"] = agents.setdefault(agent, len(agents) + 1)
         task["children"] = rounds(task["children"])
     waves = rounds(direct)
-    summary = dict(model=model or "Unknown", start=start, agents=len(agents),
+    summary = dict(model=model or "Unknown", logos=logos(model, driver), start=start, agents=len(agents),
                    assignments=len(tasks), nested=len(tasks) - len(direct),
                    peak=peak(tasks), rounds=[len(w) for w in waves],
                    statuses=Counter(t["status"] for t in tasks))
@@ -133,9 +167,22 @@ def history(db, thread):
 
 
 def render(summary, waves):
-    template = Path(__file__).resolve().parents[1] / "assets/graph.html"
-    data = json.dumps(dict(**summary, waves=waves)).replace("<", r"\u003c")
-    return template.read_text(encoding="utf-8").replace("__HISTORY__", data)
+    used = set(summary["logos"])
+    pending = list(waves)
+    while pending:
+        for task in pending.pop():
+            used.update(task["logos"])
+            used.update(task.get("parentLogos", []))
+            pending.extend(task["children"])
+    icons = {}
+    for key in sorted(used):
+        file = ASSETS / "logos" / (key + ".svg")
+        src = "data:image/svg+xml;base64," + base64.b64encode(file.read_bytes()).decode("ascii")
+        icons[key] = dict(name=LOGOS[key], src=src, url=ICON_URL + file.name)
+    data = json.dumps(dict(**summary, waves=waves, icons=icons)).replace("<", r"\u003c")
+    template = (ASSETS / "graph.html").read_text(encoding="utf-8")
+    license_text = (ASSETS / "logos/LICENSE").read_text(encoding="utf-8")
+    return template.replace("__ICON_LICENSE__", license_text).replace("__HISTORY__", data)
 
 
 def main():

@@ -3,6 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent branching</title>
+<!-- Lobe Icons, @lobehub/icons-static-svg 1.107.0
+__ICON_LICENSE__-->
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:var(--foreground,#202732);font:13px/1.45 var(--font-sans,system-ui)}
@@ -14,13 +16,19 @@ button{color:inherit;font:inherit;cursor:pointer;background:transparent;border:1
 button:hover,button[aria-pressed=true]{background:var(--secondary,#edf1f7);border-color:var(--ring,#6595bd)}
 nav{gap:4px;flex-wrap:nowrap;overflow-x:auto;padding:9px 1px}
 nav button{white-space:nowrap;font-size:12px}
-#window{overflow:auto;max-height:900px;border-block:1px solid var(--border,#dadfe6)}
+#window{overflow:auto;max-height:1020px;border-block:1px solid var(--border,#dadfe6)}
 #graph{position:relative;margin:auto}
 #graph>*{position:absolute}
 svg{inset:0;pointer-events:none}
 .node{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;line-height:1.25;font-size:11px;padding:3px}
 .node>*{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .node b{font-size:12px;letter-spacing:-.25px}
+.logo{display:inline-block;flex:none;width:17px;height:17px;vertical-align:middle}
+.node .logo{width:20px;height:20px;margin-bottom:1px}
+.mono{background:currentColor;mask:var(--image) center/contain no-repeat}
+#logos{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:9px 0;font-size:12px}
+#logos a{display:inline-flex;align-items:center;gap:5px;color:inherit;text-underline-offset:3px;text-decoration-color:var(--border,#bbb)}
+#logos a:hover{text-decoration-color:currentColor}
 .node small,.time{font-variant-numeric:tabular-nums;font-size:10.5px}
 .agent{border-color:color-mix(in srgb,var(--tone) 55%,transparent);background:color-mix(in srgb,var(--tone) 8%,transparent)}
 .agent[aria-pressed=true],.agent:hover{outline:2px solid var(--tone);outline-offset:1px}
@@ -32,6 +40,7 @@ svg{inset:0;pointer-events:none}
 #timing{margin:8px 0;max-height:390px;overflow:auto}
 .bar{display:grid;grid-template-columns:104px 1fr 64px;align-items:center;text-align:left;width:100%;gap:8px;border-color:transparent;font-size:11px}
 .bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .logo{margin-right:5px;width:14px;height:14px}
 .track{background:var(--secondary,#edf1f7);height:8px;border-radius:4px}
 .track i{display:block;min-width:2px;height:100%;border-radius:4px;background:var(--tone)}
 footer{font-size:11px;margin:6px 0}
@@ -43,6 +52,7 @@ footer{font-size:11px;margin:6px 0}
 <div class="detail" id="detail" aria-live="polite"></div>
 <div class="muted" id="dates"></div>
 <div id="timing" hidden></div>
+<div id="logos" aria-label="Logo sources"></div>
 <footer class="muted"></footer>
 <script>
 const data = __HISTORY__;
@@ -75,8 +85,37 @@ function duration(ms){
   return s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':s>=60?Math.floor(s/60)+'m '+s%60+'s':s+'s';
 }
 function model(m){
-  return m.replace(/^claude-(\w+)-(\d+)-(\d+)$/,(_,n,a,b)=>n[0].toUpperCase()+n.slice(1)+' '+a+'.'+b)
+  return m.split('/').at(-1).replace(/^claude-(\w+)-(\d+)[.-](\d+)$/,(_,n,a,b)=>n[0].toUpperCase()+n.slice(1)+' '+a+'.'+b)
           .replace(/^gpt-([\d.]+)-(\w+)$/,(_,v,n)=>'GPT '+v+' '+n[0].toUpperCase()+n.slice(1));
+}
+function logo(container,key){
+  if(!key) return;
+  const icon=data.icons[key];
+  if(key.endsWith('-color')){
+    const img=add(container,'img','','logo');
+    img.src=icon.src;
+    img.alt=icon.name;
+  }else{
+    const mark=add(container,'span','','logo mono');
+    mark.style.setProperty('--image','url("'+icon.src+'")');
+    mark.setAttribute('role','img');
+    mark.setAttribute('aria-label',icon.name);
+  }
+}
+const route=keys=>keys.map(key=>data.icons[key].name).join(' via ');
+function legend(){
+  const list=$('#logos');
+  if(!Object.keys(data.icons).length) return;
+  add(list,'span','Logo sources','muted');
+  for(const [key,icon] of Object.entries(data.icons)){
+    const link=add(list,'a','');
+    link.href=icon.url;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    link.title='Open '+icon.name+' SVG';
+    logo(link,key);
+    link.append(icon.name);
+  }
 }
 const colors=new Map();
 function tone(t){
@@ -95,8 +134,9 @@ function select(index,task){
   for(const [t,el] of entries) el.setAttribute('aria-pressed',t===task);
   const detail=$('#detail');
   detail.replaceChildren();
+  logo(detail,task.logos[0]);
   add(detail,'b',label(task));
-  add(detail,'span',task.model+' · '+(task.origin==='provider_native'?'native':'T3 delegate')+' · '+task.status,'muted');
+  add(detail,'span',[route(task.logos),task.model,task.origin==='provider_native'?'native':'T3 delegate',task.status].filter(Boolean).join(' · '),'muted');
   $('#dates').textContent=stamp(task.start)+' → '+(task.end?
     (date(task.start)===date(task.end)?clock(task.end):stamp(task.end))+'  ('+duration(Date.parse(task.end)-Date.parse(task.start))+')':'no finish recorded');
   if(timing.hidden) return;
@@ -109,7 +149,9 @@ function select(index,task){
     const row=add(timing,'button','','bar');
     row.setAttribute('aria-pressed',t===task);
     row.title=label(t)+' · '+t.model;
-    add(row,'span',label(t));
+    const title=add(row,'span','');
+    logo(title,t.logos[0]);
+    title.append(label(t));
     const bar=add(add(row,'span','','track'),'i','');
     const start=Date.parse(t.start), end=t.end?Date.parse(t.end):last;
     bar.style.setProperty('--tone',tone(t));
@@ -126,7 +168,7 @@ $('#toggle').onclick=()=>{
   select(selected,active);
 };
 // A row is a sequence of forks. Each fork stacks whole child rows, including descendants.
-const P=62,A=106,G=21,H=68;
+const P=62,A=106,G=21,H=86;
 function layout(task,waves,root=false){
   const head=root?P:A;
   let width=head,height=H,previous=task.model;
@@ -134,11 +176,12 @@ function layout(task,waves,root=false){
     const rows=wave.map(t=>layout(t,t.children));
     const w=Math.max(...rows.map(r=>r.width)), h=rows.reduce((s,r)=>s+r.height+9,-9);
     const parent=root?wave[0].parent:task.model;
+    const logos=root?wave[0].parentLogos:task.logos;
     const change=parent && parent!==previous;
     previous=parent;
     width+=2*G+w+P+(change?P+G:0);
     height=Math.max(height,h);
-    return {rows,w,h,parent,change,end:endOf(wave)};
+    return {rows,w,h,parent,logos,change,end:endOf(wave)};
   });
   return {task,root,head,forks,width,height};
 }
@@ -149,10 +192,11 @@ function box(x,y,w,h,cls,title){
   el.setAttribute('aria-label',title);
   return el;
 }
-function parent(x,y,name,role,when){
-  const text=(name||'Unknown')+' · '+role+(when?' · '+stamp(when):'');
-  const el=box(x,y,P,58,'parent',text);
+function parent(x,y,name,role,when,keys){
+  const text=[route(keys),name||'Unknown',role,when&&stamp(when)].filter(Boolean).join(' · ');
+  const el=box(x,y,P,80,'parent',text);
   add(el,'small',role);
+  logo(el,keys[0]);
   const parts=model(name||'Unknown').split(' ');
   add(el,'b',parts.slice(0,-1).join(' ')||parts[0]);
   if(parts.length>1) add(el,'span',parts.at(-1));
@@ -174,10 +218,11 @@ function edge(x,y,x2,y2,color,dash=false){
 }
 function draw(row,x,y,index){
   const t=row.task;
-  if(row.root) parent(x,y,t.model,'Start',t.start);
+  if(row.root) parent(x,y,t.model,'Start',t.start,t.logos);
   else{
-    const el=box(x,y,A,H,'agent',label(t)+' · '+t.model+' · '+t.status);
+    const el=box(x,y,A,H,'agent',[label(t),route(t.logos),t.model,t.status].filter(Boolean).join(' · '));
     el.style.setProperty('--tone',tone(t));
+    logo(el,t.logos[0]);
     add(el,'b',model(t.model));
     add(el,'span',label(t));
     add(el,'small',t.status==='completed'&&t.end?
@@ -190,7 +235,7 @@ function draw(row,x,y,index){
     const round=row.root?i:index, start=f.rows[0].task.start;
     if(f.change){
       edge(x,y,x+G,y,'currentColor',true);
-      parent(x+G,y,f.parent,'Switch',start);
+      parent(x+G,y,f.parent,'Switch',start,f.logos);
       x+=G+P;
     }
     const right=x+2*G+f.w;
@@ -216,8 +261,8 @@ function draw(row,x,y,index){
       if(child.task.end) edge(cx+child.width,cy,right,y,tone(child.task),child.task.status!=='completed');
       top+=child.height+9;
     }
-    if(f.end) parent(right,y,f.parent,'Return',f.end);
-    else if(f.rows.some(r=>r.task.end)) parent(right,y,f.parent,'Partial',null);
+    if(f.end) parent(right,y,f.parent,'Return',f.end,f.logos);
+    else if(f.rows.some(r=>r.task.end)) parent(right,y,f.parent,'Partial',null,f.logos);
     x=right+P;
   });
 }
@@ -228,6 +273,7 @@ graph.style.height=height+'px';
 svg.setAttribute('width',width);
 svg.setAttribute('height',height);
 draw(tree,3,53+tree.height/2,0);
+legend();
 new ResizeObserver(()=>{ $('nav').hidden=width<=frame.clientWidth; }).observe(frame);
 frame.scrollTop=(height-frame.clientHeight)/2;
 $('#toggle').hidden=!entries.length;
