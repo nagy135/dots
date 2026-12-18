@@ -55,6 +55,22 @@ rex.bind("ctrl+cmd+,", "client.config.reload")      -- load_config_file
 local HOME = os.getenv("HOME") or "/Users/Viktor"
 local TERMINAL = "com.superlogical.terminal.shell"
 
+-- Hammerspoon draws over the focused pane and consumes the hint keys.
+rex.action{
+  name = "url_hints",
+  title = "Open Visible URL with Hints",
+  run = function(ctx)
+    if not ctx.block_id then return end
+    local result, err = rex.exec({
+      "/opt/homebrew/bin/hs", "-q", HOME .. "/.config/rex/url-hints.lua", ctx.block_id,
+    }, { timeout = 3 })
+    if not result or not result.ok then
+      error("URL hints require Hammerspoon: " .. tostring(result and result.stderr or err))
+    end
+  end,
+}
+rex.bind("ctrl+shift+e", "url_hints")
+
 local function active_window(session_id)
   local view = rex.call("session.view", { session_id = session_id })
   return view and view.active_window_id
