@@ -27,6 +27,9 @@ def main():
     sub.add_parser('pair-code')
     status = sub.add_parser('status'); status.add_argument('id')
     args = parser.parse_args()
+    if args.command == 'send' and not (Path.home() / '.cache/audio-notify-enabled').is_file():
+        print(json.dumps({'skipped': 'disabled'}))
+        return 0
     if args.command == 'send' and (args.thread_id is not None or args.thread_title is not None):
         if args.thread_id is None:
             args.thread_id = os.environ.get('T3CODE_THREAD_ID') or os.environ.get('CODEX_THREAD_ID')

@@ -3,6 +3,10 @@
 - Never post anything to YouTrack: no comments, issue updates, field/state changes, or new issues. Draft the text in chat and let Viktor post it, even when asked to "comment there".
 - Posting on GitLab merge requests (e.g. replies and resolved threads via pr-turn/mr-turn) is allowed.
 
+## Audio notifications
+
+At the start of every user turn, silently check `test -f "$HOME/.cache/audio-notify-enabled"`. If present, use the `audio-notify` skill automatically. Check again before the final response so opening or quitting Audio Notify mid-turn takes effect. If absent or inaccessible, skip audio. Only the app manages this file. Chat requests never toggle it.
+
 ## Nix infrastructure
 
 - Use `nagy135/nix-hosts` on `master` for every Nix-managed machine. The macOS targets are `sensory` and `personal`. The NixOS targets are `nixpi`, `nixzero` and `hetzner`. Home Assistant OS is managed separately.
