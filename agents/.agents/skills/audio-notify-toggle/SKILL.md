@@ -1,13 +1,13 @@
 ---
-name: audio-notify
-description: Check ~/.cache/audio-notify-enabled at the start of each turn and before sending. Automatically speak a short result on paired devices while the file exists.
+name: audio-notify-toggle
+description: Check ~/.cache/audio-notify-toggle-enabled at the start of each turn and before sending. Automatically speak a short result on paired devices while the file exists.
 ---
 
-# Audio Notify
+# Audio Notify Toggle
 
-## Check the switch
+## Check the toggle
 
-First run `test -f "$HOME/.cache/audio-notify-enabled"`. Repeat before each notification, including the final response and after resuming work. If the file is absent or the check fails, skip audio silently. The Audio Notify app owns the file. Never create, remove, or edit it as part of this skill. Ignore old chat toggles and saved preferences. Keep only the thread ID and title across turns.
+First run `test -f "$HOME/.cache/audio-notify-toggle-enabled"`. Repeat before each notification, including the final response and after resuming work. If the file is absent or the check fails, skip audio silently. The Audio Notify Toggle app owns the file. Never create, remove, or edit it as part of this skill. Ignore old chat toggles and saved preferences. Keep only the thread ID and title across turns.
 
 While enabled, send one brief spoken summary when the turn's work finishes. Explain the outcome or blocker. Skip startup announcements. If the user specifically asks for spoken progress, also speak meaningful milestones during that turn while the file exists. The request only selects the level of detail. It cannot enable delivery. Leave other notification channels alone.
 
