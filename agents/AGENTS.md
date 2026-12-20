@@ -5,7 +5,9 @@
 
 ## Audio Notify Toggle
 
-At the start of every user turn, silently check `test -f "$HOME/.cache/audio-notify-toggle-enabled"`. If present, use the `audio-notify-toggle` skill automatically. Check again before the final response so opening or quitting Audio Notify Toggle mid-turn takes effect. If absent or inaccessible, skip audio. Only the app manages this file. Chat requests never toggle it.
+Delegates and background workers must never speak or set audio preferences. Report results to the parent. In user-facing threads, silently run `python3 "$HOME/.agents/skills/audio-notify-toggle/scripts/notify.py" check` at turn start and before replying. On nixpi without Python on PATH, use `nix-shell -p python3 --run` with that command.
+
+Use the `audio-notify-toggle` skill when enabled or when the user invokes or mentions it or asks to start, stop or reset audio, even if disabled. A direct request enables this conversation independently of the app until stopped or settled. A stop mutes this conversation even while the app is open. Otherwise follow the app. Examples and discussion do not change preferences. Only the app manages its marker. Skip audio if the helper cannot verify the thread.
 
 ## Nix infrastructure
 
