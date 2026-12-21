@@ -27,6 +27,8 @@ Use the returned `enabled` value. On `skipped`, missing metadata or any check fa
 
 When enabled, send one brief spoken summary when the turn's work finishes. Explain the outcome or blocker, with no startup announcement. If specifically asked for spoken progress, also speak meaningful milestones during that turn while enabled. Leave other notification channels alone.
 
+Start every spoken message, including progress updates, with `<thread title> update, <summary>`. Use the same title you pass to `--thread-title`. Android displays that field separately, so include the prefix in the message text yourself.
+
 ## Written copy in chat
 
 Include the exact spoken text in the corresponding commentary update or final answer, even if delivery fails. Add details separately as needed. Report delivery failures accurately. A skipped send needs no announcement.
@@ -37,14 +39,14 @@ The notification will be spoken aloud on every paired device unless a device is 
 
 The server is `https://nixpi.tail6650cb.ts.net:8444` (Tailscale required). The receiving device must be paired, listening, and reachable. Agent credentials live in `~/.config/audio-notifications/client.json` on the Mac and nixpi; never print them or embed them in source/APKs.
 
-Group every spoken update by conversation. Use the same thread ID and short, descriptive title for progress updates, completions, later turns and retries. Keep both in continuation summaries. The title appears above the messages on Android and is never read aloud. Choose a stable task name such as "Android build" (one line, at most 80 characters), omitting secrets and private details. Keep the notification text itself unchanged.
+Use the current thread title. In T3, look it up with `t3_thread_read` using `T3CODE_THREAD_ID` if needed. If the title is unavailable, choose a short, descriptive task name. Keep it to one line and at most 80 characters, omitting secrets and private details. Preserve the thread ID and title in continuation summaries and reuse both for later updates and retries.
 
 Pass `--thread-title` on every send. The helper uses the current T3 thread ID or, outside T3, the verified Codex thread ID. It rechecks role, settlement and the conversation's effective preference on every send. Keep the title stable across turns.
 
 Use the bundled helper (Python 3, standard library only):
 
 ```sh
-python3 scripts/notify.py send 'The build is finished and the tests passed.' --thread-title 'Android build' --wait 30
+python3 scripts/notify.py send 'Android USB camera app update, I fixed the camera preview and the tests passed.' --thread-title 'Android USB camera app' --wait 30
 python3 scripts/notify.py devices
 python3 scripts/notify.py status MESSAGE_ID
 ```
