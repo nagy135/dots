@@ -1,6 +1,6 @@
 ---
 name: slovak-politics-rap
-description: Turn the week's Slovak political news into an original Bratislava crew-rap news bulletin on Suno. Use for explicit runs of this job. Return a Suno link by default. Download an illustrated video for chat or publish it on YouTube only when requested.
+description: Turn the week's Slovak political news into an original Bratislava crew-rap news bulletin on Suno. Use for explicit runs of this job. Return a Suno link by default. Download an illustrated lyric video for chat or publish it on YouTube only when requested.
 ---
 
 # Slovak politics rap
@@ -12,7 +12,7 @@ Run through the requested stage and stop there.
 | Mode | Example invocation | Result |
 | --- | --- | --- |
 | Create (default) | `$slovak-politics-rap` | Research the news, write the lyrics, generate the song and return its Suno link. |
-| Download | `$slovak-politics-rap also download` or `download` | Complete Create, export the selected song and deliver the illustrated MP4 and thumbnail in chat. |
+| Download | `$slovak-politics-rap also download` or `download` | Complete Create, export the selected song and deliver the illustrated MP4 with burned-in lyrics and its thumbnail in chat. |
 | Deploy | `$slovak-politics-rap deploy`, `also on YouTube` or an equivalent request to publish on YouTube | Complete Download, publish once on **Rapové Novinky** and return the verified public watch URL. |
 
 Use Create whenever the operator gives no mode, including a topic alone. Only an explicit download or deploy request authorizes an export. Only Deploy permits YouTube authentication, channel checks or uploads. A YouTube source, a mention in the topic or an instruction to skip YouTube never authorizes publication.
@@ -58,9 +58,9 @@ Send the sound description to Suno. Use original lyrics, melodies, and voices. S
 ## Download
 
 1. Follow [Suno export](references/production.md#suno-export) for the selected clip. Reuse a valid `song.mp3` before requesting another export.
-2. Use ImageGen to make a distinct 16:9 illustration for each verse and one for the recurring chorus. Give each verse a visual tied to its own news, and give the chorus a memorable image that captures the hook. Keep the palette and editorial collage style consistent. Review each generated image visually before rendering. Inspect the entire frame at normal viewing size and zoom in on text, faces, hands, signage, and recognizable places as needed. Check for misspelled Slovak, garbled or duplicated details, impossible anatomy or geometry, and imagery that misrepresents the story. Edit or regenerate flawed images and review each replacement.
-3. Use the finished vocals to locate each verse and chorus entry. Cut to the matching image at each entry and bring the chorus image back at every repeat. Render `video.mp4` with FFmpeg, then verify the cuts against the audio and check the full track duration. Follow the [render recipe](references/production.md#render-the-mp4).
-4. Save the reviewed chorus illustration as `thumbnail.png`. Embed `video.mp4` in chat with that thumbnail as its poster. If the chat cannot set a poster, show the thumbnail beside the playable video. If embedding is unavailable, link both files by absolute path.
+2. Use ImageGen to make a distinct 16:9 illustration for each verse and one for the recurring chorus. Give each verse a visual tied to its own news, and give the chorus a memorable image that captures the hook. Keep the palette and editorial collage style consistent. The lyrics cover the bottom quarter of the frame, so compose each subject in the upper three quarters and leave the artwork free of text. Review each generated image visually before rendering. Inspect the entire frame at normal viewing size and zoom in on text, faces, hands, signage, and recognizable places as needed. Check for misspelled Slovak, garbled or duplicated details, impossible anatomy or geometry, and imagery that misrepresents the story. Edit or regenerate flawed images and review each replacement.
+3. Use the finished vocals to locate each verse and chorus entry. Cut to the matching image at each entry and bring the chorus image back at every repeat. Burn the lyrics into the picture: a dark band across the bottom quarter shows the current couplet with the line being rapped highlighted, and the title in the intro and outro. Time every line from the Suno alignment with `scripts/lyrics_ass.py`. Render `video.mp4` with FFmpeg, then verify the cuts and the lyric lines against the audio and check the full track duration. Follow the [render recipe](references/production.md#render-the-mp4).
+4. Save the reviewed chorus illustration, without the lyric band, as `thumbnail.png`. Embed `video.mp4` in chat with that thumbnail as its poster. If the chat cannot set a poster, show the thumbnail beside the playable video. If embedding is unavailable, link both files by absolute path.
 
 **In Download mode, stop here.**
 

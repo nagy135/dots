@@ -22,9 +22,9 @@ Check that the track's export rights cover its intended use. A Suno trial downlo
 
 Reuse reviewed images, timing notes and any verified video in the song’s run folder.
 
-1. Use `audio_lyrics_alignment` on the selected Suno clip to find the start of each verse and each chorus occurrence. Match a short opening phrase for each section in the order it was actually sung. Use confidently aligned words as anchors. If a cue is missing or unreliable, use Suno MCP playback or ask `audio_listen` for section start times and cross-check them against the vocal entries. Resolve uncertain starts before rendering. Time the images from the performance, since Suno can vary the intro, repeat the chorus, or change the written order.
+1. Use `audio_lyrics_alignment` on the selected Suno clip to find the start of each verse and each chorus occurrence, and save its full answer as `check/alignment.json` for the lyric overlay. Match a short opening phrase for each section in the order it was actually sung. Use confidently aligned words as anchors. If a cue is missing or unreliable, use Suno MCP playback or ask `audio_listen` for section start times and cross-check them against the vocal entries. Resolve uncertain starts before rendering. Time the images from the performance, since Suno can vary the intro, repeat the chorus, or change the written order.
 2. Save the section starts and image assignments in `sections.tsv`. The first image starts at time zero and covers the intro. Each subsequent image starts at its section's vocal entry. Hold the current image through instrumental gaps and the final one through the outro. Reuse the same chorus image at every chorus occurrence.
-3. Normalize all reviewed stills to matching 1920×1080 RGB PNGs. Use an aspect-preserving scale and pad filter, such as `scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,format=rgb24`. Create `sections.ffconcat` in the run folder. Each `duration` is the difference to the next start, with the last derived from the source audio's duration. Repeat the final image entry without a duration so FFmpeg keeps it on screen through the end. Use this structure with the run's actual measurements.
+3. Normalize all reviewed stills to matching 1920×1080 RGB PNGs. Fill the frame and crop the overflow with `scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,format=rgb24`. Create `sections.ffconcat` in the run folder. Each `duration` is the difference to the next start, with the last derived from the source audio's duration. Repeat the final image entry without a duration so FFmpeg keeps it on screen through the end. Use this structure with the run's actual measurements.
 
 ```text
 ffconcat version 1.0
@@ -44,7 +44,17 @@ file 'shots/chorus.png'
 option framerate 30
 ```
 
-Run the mux from the run folder. Set `audio_file` to the actual local export and use its duration to bound the output.
+4. Build the lyric overlay `lyrics.ass` from the saved alignment. Run the script from the skill folder with `-I`, since the alignment is connector output. The subtitle is the channel name and the song's date range in Slovak.
+
+```bash
+python3 -I scripts/lyrics_ass.py "$run_dir/check/alignment.json" "$run_dir/lyrics.txt" "$run_dir/lyrics.ass" \
+  --title "$title" --subtitle "Rapové Novinky  ·  14. – 20. december 2026" \
+  --duration "$audio_duration"
+```
+
+The script shows one couplet at a time in two rows. The line being rapped is bright and the other is dimmed, a small label names the section (`1. SLOHA`, `REFRÉN`), and the title and subtitle fill the band during the intro and outro. It prints the vocal entry of every section, which must agree with `sections.tsv`. It stops if the aligned text differs from `lyrics.txt` line for line. In that case correct `lyrics.txt` to what was actually sung, or time the overlay by hand, and never show a line that is not in the audio. It also corrects two habits of the aligner: opening syllables placed in the intro and a stretched last word at the end of a section.
+
+Run the mux from the run folder. Set `audio_file` to the actual local export and use its duration to bound the output. `drawbox` paints the dark band over the bottom quarter and `subtitles` burns the lyrics onto it. The typeface is Avenir Next Condensed from macOS, found through `fontsdir`. On a machine without it, pass `--font` with an installed condensed bold face and point `fontsdir` at its folder.
 
 ```bash
 audio_file=song.mp3
@@ -52,13 +62,15 @@ audio_duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$au
 ffmpeg -hide_banner -nostdin -n \
   -f concat -safe 0 -i sections.ffconcat -i "$audio_file" \
   -map 0:v:0 -map 1:a:0 \
-  -vf 'fps=30,setsar=1,format=yuv420p' \
+  -vf "fps=30,setsar=1,drawbox=x=0:y=806:w=1920:h=274:color=0x0A1428@0.92:t=fill,subtitles=lyrics.ass:fontsdir=/System/Library/Fonts,format=yuv420p" \
   -c:v libx264 -preset fast -tune stillimage -crf 20 -pix_fmt yuv420p \
   -c:a aac -b:a 192k -ar 48000 -ac 2 \
   -t "$audio_duration" -movflags +faststart video.pending.mp4
 ```
 
-Check with `ffprobe` that `video.pending.mp4` has 1920×1080 H.264 video, AAC audio, and a duration matching the source audio within 0.25 seconds. Decode it with `ffmpeg -v error -xerror -i video.pending.mp4 -f null -` to catch damaged streams. Watch the transitions or extract frames on both sides of each cue to verify the intended artwork is on screen at the matching vocal section. Check the first and last frames, then rename the verified file to `video.mp4`. Return to the Download step for thumbnail and chat delivery.
+Check with `ffprobe` that `video.pending.mp4` has 1920×1080 H.264 video, AAC audio, and a duration matching the source audio within 0.25 seconds. Decode it with `ffmpeg -v error -xerror -i video.pending.mp4 -f null -` to catch damaged streams. Watch the transitions or extract frames on both sides of each cue to verify the intended artwork is on screen at the matching vocal section. Check the lyrics as well. Extract a frame in the intro, one in each half of a couplet in every section, one at each chorus entry and one in the outro. Each must show the band, the right section label, the couplet being rapped with the correct line highlighted and intact Slovak diacritics (`ľ`, `š`, `č`, `ť`, `ž`, `ý`, `ô`, `ä`). Missing or boxed characters mean the font was not found. Check the first and last frames, then rename the verified file to `video.mp4`.
+
+The lyrics are part of the picture. A toggleable YouTube caption track would need the `youtube.force-ssl` scope, which the uploader does not request. Return to the Download step for thumbnail and chat delivery.
 
 ## YouTube upload
 
