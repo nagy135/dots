@@ -17,8 +17,9 @@ Two subcommands, run in order by the youtrack-summary skill:
   summary.py render data.json titles.json [--threads threads.json] [--tasks-only]
       titles.json maps each candidate ID to its issue summary, or to null when
       YouTrack does not know the ID. threads.json lists the T3 Code threads
-      active in the range ({link, task, repo, branch, time}); a thread without
-      a task is kept only with a repo. Prints the final Markdown list.
+      active in the range ({link, task, repo, branch, worktree, time, kind,
+      deploys}); a thread without a task is kept only with a repo. Prints the
+      final Markdown in three sections: Deployed, Worked on, Only asked about.
 
 Only work repositories are scanned: those whose main checkout lies in
 ~/Code/sensory-minds (YOUTRACK_SUMMARY_WORK_ROOT); T3 worktrees of them count.
@@ -176,9 +177,48 @@ def collect(args):
             result["repos"].append(repo)
             for c in repo["commits"]:
                 all_ids.update(c["ids"])
+    result["dirty"] = []
+    for gd, path in sorted(qualified.items(), key=lambda kv: kv[1]):
+        for d in dirty_worktrees(gd, path, s_ts, u_ts):
+            result["dirty"].append(d)
+            all_ids.update(d["ids"])
     result["ids"] = sorted(all_ids)
     json.dump(result, sys.stdout, indent=1, ensure_ascii=False)
     print()
+
+
+def dirty_worktrees(gd, path, s_ts, u_ts):
+    """Uncommitted changes, per worktree, in files last modified inside the range.
+
+    Read-only: --no-optional-locks keeps git status from refreshing the index.
+    Deleted files have no mtime, so only edited and new files can date a change."""
+    out = []
+    for wt in worktrees(gd):
+        if not os.path.isdir(wt):
+            continue
+        r = subprocess.run(["git", "--no-optional-locks", "-C", wt, "status", "--porcelain=v1", "-z",
+                            "--untracked-files=all", "--no-renames"], capture_output=True, text=True)
+        if r.returncode != 0:
+            continue
+        n, newest = 0, 0
+        for entry in r.stdout.split("\0")[:5000]:
+            if len(entry) < 4:
+                continue
+            try:
+                mt = os.lstat(os.path.join(wt, entry[3:])).st_mtime
+            except OSError:
+                continue
+            if s_ts <= mt < u_ts:
+                n += 1
+                newest = max(newest, mt)
+        if not n:
+            continue
+        branch = subprocess.run(["git", "-C", wt, "rev-parse", "--abbrev-ref", "HEAD"],
+                                capture_output=True, text=True).stdout.strip() or "detached"
+        out.append({"repo": os.path.basename(path.rstrip("/")), "worktree": wt, "branch": branch,
+                    "main_checkout": os.path.realpath(wt) == os.path.realpath(path),
+                    "files": n, "time": int(newest), "ids": extract_ids(branch)})
+    return out
 
 
 def scan_repo(gd, path, s_ts, u_ts, my_names, my_emails):
@@ -337,17 +377,42 @@ def scan_repo(gd, path, s_ts, u_ts, my_names, my_emails):
             "commits": out, "others_commits_in_pushes": others}
 
 
+ENV_BRANCH_RE = re.compile(r"^(staging|stage|stg|test|testing|qa|uat|preprod|pre-prod|production|prod|live)$", re.I)
+
+
+def env_rank(env):
+    e = env.strip("`").lower()
+    if e.startswith("prod") or e in ("live", "production"):
+        return 0
+    if e.startswith(("stag", "stg", "preprod", "pre-prod", "uat")):
+        return 1
+    return 2
+
+
 def render(args):
     data = json.load(open(args.data))
     titles = {k.upper(): v for k, v in json.load(open(args.titles)).items()}
     threads = json.load(open(args.threads)) if args.threads else []
     work = set(data.get("work_folders", [])) | {r["name"] for r in data["qualified_repos"]}
-    groups = {}  # ("task", ID) or ("repo", name) -> {"time", "repos", "commits": {key: line}, "threads": [..]}
+    # ("task", ID), ("repo", name) or ("repo-asked", name) -> {"time", "repos", "commits", "dirty", "threads", "kinds"}
+    groups = {}
+    deploys = {}  # (env, repo, task or None) -> {"time", "what": [..], "links": [..]}
 
     def group(key, ts):
-        g = groups.setdefault(key, {"time": ts, "repos": defaultdict(int), "commits": {}, "threads": []})
+        g = groups.setdefault(key, {"time": ts, "repos": defaultdict(int), "commits": {}, "dirty": [],
+                                    "threads": [], "kinds": set()})
         g["time"] = min(g["time"], ts)
         return g
+
+    def add_deploy(env, repo, tid, what, ts, link=None):
+        if args.tasks_only and not tid:
+            return
+        d = deploys.setdefault((env, repo, tid), {"time": ts, "what": [], "links": []})
+        d["time"] = min(d["time"], ts)
+        if what and what not in d["what"]:
+            d["what"].append(what)
+        if link and link not in d["links"]:
+            d["links"].append(link)
 
     branch_task = {}  # (repo, branch) -> task, from commits
     for repo in data["repos"]:
@@ -363,8 +428,11 @@ def render(args):
                 line["branches"][b] = min(t, line["branches"].get(b, t))
                 if tid:
                     branch_task.setdefault((repo["name"], b), tid)
+                if c["status"] == "pushed" and ENV_BRANCH_RE.match(b):
+                    add_deploy(b, repo["name"], tid, c["subject"], t)
             line["status"].add(c["status"])
 
+    worktree_task = {}  # worktree path -> task, from threads
     for t in threads:
         ts = datetime.fromisoformat(t["time"].replace("Z", "+00:00")).timestamp() if t.get("time") else 0
         repo, branch = t.get("repo"), t.get("branch")
@@ -374,17 +442,34 @@ def render(args):
         if not titles.get(tid or ""):
             tid = next((i.upper() for i in ID_RE.findall(branch or "") if titles.get(i.upper())), None) \
                 or branch_task.get((repo, branch))
+        kind = "asked" if t.get("kind") == "asked" else "changed"
         if tid:
             key = ("task", tid)
+            if t.get("worktree"):
+                worktree_task.setdefault(os.path.realpath(t["worktree"]), tid)
         elif not args.tasks_only:
-            key = ("repo", repo)
+            key = ("repo", repo) if kind == "changed" else ("repo-asked", repo)
         else:
             continue
         g = group(key, ts)
+        g["kinds"].add(kind)
         if repo:
             g["repos"][repo] += 2  # the thread's repo is where the task was worked on
         if t["link"] not in [x["link"] for x in g["threads"]]:
             g["threads"].append({"link": t["link"], "time": ts})
+        for d in t.get("deploys") or []:
+            dtid = (d.get("task") or "").upper() or None
+            add_deploy(d["env"], repo, dtid if titles.get(dtid or "") else tid, d.get("what"), ts, t["link"])
+
+    for d in data.get("dirty", []):
+        if d["repo"] not in work:
+            continue
+        tid = next((i for i in d["ids"] if titles.get(i)), None) or worktree_task.get(os.path.realpath(d["worktree"]))
+        if args.tasks_only and not tid:
+            continue
+        g = group(("task", tid) if tid else ("repo", d["repo"]), d["time"])
+        g["repos"][d["repo"]] += 1
+        g["dirty"].append(d)
 
     def fmt(key, line, show_repo):
         status = sorted(s for s in line["status"] if s != "pushed") if "pushed" not in line["status"] else []
@@ -392,6 +477,11 @@ def render(args):
         repo = f" ({key[0]})" if show_repo else ""
         branches = sorted(line["branches"], key=line["branches"].get)
         return f"  - {' → '.join(f'`{b}`' for b in branches)}{repo}: {key[1]}{suffix}"
+
+    def fmt_dirty(d, show_repo):
+        where = "main checkout" if d["main_checkout"] else os.path.basename(d["worktree"].rstrip("/"))
+        repo = f" ({d['repo']})" if show_repo else ""
+        return f"  - `{d['branch']}`{repo}: uncommitted changes in {d['files']} file{'s' * (d['files'] != 1)} _({where})_"
 
     since = datetime.fromisoformat(data["since"])
     until = datetime.fromisoformat(data["until"])
@@ -407,33 +497,61 @@ def render(args):
     n_threads = sum(len(g["threads"]) for g in groups.values())
     plural = lambda n, w: f"{n} {w}{'s' * (n != 1)}"
     print(f"**What you did — {label}** · {plural(n_tasks, 'task')} · {plural(n_threads, 'thread')} · "
-          f"{plural(n_commits, 'commit')}\n")
-    if not groups:
+          f"{plural(n_commits, 'commit')} · {plural(len(deploys), 'deployment')}\n")
+    if not groups and not deploys:
         print("Nothing found: no task threads and no commits in repositories that use YouTrack IDs.")
         return
+
+    def changed(g):
+        return bool(g["commits"] or g["dirty"] or "changed" in g["kinds"])
+
+    def task_label(tid):
+        return f"**{tid} — {titles[tid]}**"
+
+    if deploys:
+        print("### Deployed\n")
+        for (env, repo, tid), d in sorted(deploys.items(), key=lambda kv: (env_rank(kv[0][0]), kv[0][0].lower(), kv[1]["time"])):
+            what = "; ".join(d["what"])
+            subject = task_label(tid) if tid else "**No YouTrack task**"
+            tail = (f": {what}" if what else "") + (f" · {', '.join(d['links'])}" if d["links"] else "")
+            print(f"- **{env.strip('`')}** · **{repo}** · {subject}{tail}")
+        print()
+
     # Group by repository: each task belongs to the repo with most of its threads and commits.
     # Repos with the most tasks come first; inside a repo, tasks by first activity, untasked work last.
     def primary(kv):
         (kind, name), g = kv
-        return name if kind == "repo" else min(g["repos"], key=lambda r: (-g["repos"][r], r.lower())) if g["repos"] else ""
-    by_repo = defaultdict(list)
-    for kv in groups.items():
-        by_repo[primary(kv)].append(kv)
-    repo_order = sorted(by_repo, key=lambda r: (-sum(1 for (k, _), _ in by_repo[r] if k == "task"),
-                                                 min(g["time"] for _, g in by_repo[r]), r))
-    for repo in repo_order:
-        for (kind, name), g in sorted(by_repo[repo], key=lambda kv: (kv[0][0] == "repo", kv[1]["time"])):
-            others = sorted((r for r in g["repos"] if r != repo), key=lambda r: -g["repos"][r])
-            label = f"**{repo}**" + (f" (+ {', '.join(others)})" if others else "") if repo else "**(no repo)**"
-            if kind == "task":
-                print(f"- {label} · **{name} — {titles[name]}** · {YOUTRACK_URL.format(name)}")
-            else:
-                print(f"- {label} · **No YouTrack task**")
-            for t in sorted(g["threads"], key=lambda x: x["time"]):
-                print(f"  - thread: {t['link']}")
-            multi = len({k[0] for k in g["commits"]}) > 1
-            for key, line in sorted(g["commits"].items(), key=lambda kv: kv[1]["time"]):
-                print(fmt(key, line, multi))
+        return name if kind != "task" else min(g["repos"], key=lambda r: (-g["repos"][r], r.lower())) if g["repos"] else ""
+
+    def print_groups(items):
+        by_repo = defaultdict(list)
+        for kv in items:
+            by_repo[primary(kv)].append(kv)
+        repo_order = sorted(by_repo, key=lambda r: (-sum(1 for (k, _), _ in by_repo[r] if k == "task"),
+                                                     min(g["time"] for _, g in by_repo[r]), r))
+        for repo in repo_order:
+            for (kind, name), g in sorted(by_repo[repo], key=lambda kv: (kv[0][0] != "task", kv[1]["time"])):
+                others = sorted((r for r in g["repos"] if r != repo), key=lambda r: -g["repos"][r])
+                label = f"**{repo}**" + (f" (+ {', '.join(others)})" if others else "") if repo else "**(no repo)**"
+                print(f"- {label} · " + (f"{task_label(name)} · {YOUTRACK_URL.format(name)}" if kind == "task"
+                                         else "**No YouTrack task**"))
+                for t in sorted(g["threads"], key=lambda x: x["time"]):
+                    print(f"  - thread: {t['link']}")
+                multi = len({k[0] for k in g["commits"]} | {d["repo"] for d in g["dirty"]}) > 1
+                for key, line in sorted(g["commits"].items(), key=lambda kv: kv[1]["time"]):
+                    print(fmt(key, line, multi))
+                for d in sorted(g["dirty"], key=lambda d: d["time"]):
+                    print(fmt_dirty(d, multi))
+
+    worked = [kv for kv in groups.items() if changed(kv[1])]
+    asked = [kv for kv in groups.items() if not changed(kv[1])]
+    if worked:
+        print("### Worked on\n")
+        print_groups(worked)
+        print()
+    if asked:
+        print("### Only asked about\n")
+        print_groups(asked)
 
 
 def main():
