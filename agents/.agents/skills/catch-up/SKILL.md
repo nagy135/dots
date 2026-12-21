@@ -21,11 +21,15 @@ Inspect the branch-only commits and `git diff "$base...HEAD"` to see what change
 
 For the published head, check draft/open/closed/merged state, conflicts, required checks, approvals, outstanding change requests and any merge restrictions. A clean local rebase leaves the published PR unchanged. Call it ready only when the host confirms the merge requirements are met. Distinguish no matching PR from unavailable data and name any material unknown.
 
+## Identify the YouTrack task
+
+Look for YouTrack links or issue IDs in the conversation, branch name, branch-only commits and PR/MR title and description. Check that the task matches the work. Use read-only YouTrack lookups if needed and available. If the evidence is missing or ambiguous, continue without guessing.
+
 ## Brief the user
 
 Keep these four sections short. Skip the activity log.
 
-1. **Problem** — One sentence stating what prompted this thread and why it still matters, or what resolved it.
+1. **Problem** — One sentence stating what prompted this thread and why it still matters, or what resolved it. On the next line, give the bare YouTrack URL (use `https://agile.sensory-minds.com/issue/<ID>` for a Sensory issue ID) or say “The related YouTrack task is unknown.”
 2. **Current state** — Say what is done, which base was used and whether the local branch is current. If there is a PR/MR, link it and explain whether it has conflicts and whether it is ready to merge. Give the decisive facts about checks, approvals and restrictions.
 3. **What's left** — Use separate bullets for **Blockers** and **Remaining work**. Name concrete tasks or decisions. Say “None” where verified. Keep optional suggestions out of blockers.
 4. **Next step** — End with exactly one line under this heading. Start the line with the matching icon and bold the key message.
