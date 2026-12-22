@@ -15,7 +15,7 @@ Give every reviewer the same worktree path, commit IDs, change layers, and task 
 
 ## Review
 
-Spawn three `claude-opus-5-5`, one `claude-fable-5-2`, and three `gpt-6.2-sol` reviewers under the host's delegation rules. Each independently reviews the entire scope in the shared worktree and returns concrete findings with file and line, trigger, impact, relevance, and a proposed fix.
+Spawn three `claude-opus-5-6`, one `claude-fable-5-2`, and three `gpt-6.3-astra` reviewers under the host's delegation rules. Each independently reviews the entire scope in the shared worktree and returns concrete findings with file and line, trigger, impact, relevance, and a proposed fix.
 
 Merge duplicates into one anonymous table with stable row IDs. Keep unique findings and material disagreements. If the table is empty, report the outcome.
 

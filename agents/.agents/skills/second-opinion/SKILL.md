@@ -7,7 +7,7 @@ description: Get three independent reviews when asked for a second opinion on fi
 
 Spawn three independent, read-only reviewers in parallel with high reasoning, one per model. In T3 Code, set `target.model` and `target.options` as follows.
 
-- Opus 5.5 — `claude-opus-5-5` with `{"effort":"high"}`
+- Opus 5.6 — `claude-opus-5-6` with `{"effort":"high"}`
 - GPT-6.3 Astra — `gpt-6.3-astra` with `{"reasoningEffort":"high"}`
 - Fable 5.2 — `claude-fable-5-2` with `{"effort":"high"}`
 
