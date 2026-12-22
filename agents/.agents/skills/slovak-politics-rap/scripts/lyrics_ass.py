@@ -10,9 +10,11 @@ and outro. Python 3, standard library only.
 
 ALIGNMENT.json is the saved answer of audio_lyrics_alignment for the selected
 clip (an object with `words`). LYRICS.txt is the run's lyrics.txt; its section
-markers give the structure. The script stops if the aligned text is not the
-written lyrics, line for line. It prints each section's vocal entry, which is
-also what sections.tsv needs.
+markers give the structure. An `[Intro...]` section holds the spoken series
+tag: its text is checked like every other line, and the title card stays up
+over it until the first verse. The script stops if the aligned text is not the
+written lyrics, line for line. It prints the vocal entry of each verse and
+chorus, which is also what sections.tsv needs.
 """
 import argparse
 import json
@@ -59,9 +61,11 @@ def written_sections(path):
         if not line or line.startswith("#"):
             continue
         if line.startswith("["):
-            kind = "chorus" if line.lower().startswith("[chorus") else "verse"
+            marker = line.lower()
+            kind = "intro" if marker.startswith("[intro") else "chorus" if marker.startswith("[chorus") else "verse"
             verses += kind == "verse"
-            sections.append({"kind": kind, "label": LABELS[kind].format(n=verses), "lines": []})
+            label = LABELS[kind].format(n=verses) if kind in LABELS else ""
+            sections.append({"kind": kind, "label": label, "lines": []})
         elif not sections:
             raise SystemExit("lyrics.txt has a lyric line before the first section marker")
         else:
@@ -119,9 +123,14 @@ def main():
     if [norm(l["text"]) for l in sung] != [norm(l) for l in written]:
         raise SystemExit(f"Aligned text differs from lyrics.txt ({len(sung)} sung lines, {len(written)} written); "
                          "time the overlay by hand or fix the lyrics file")
-    if any(len(section["lines"]) % 2 for section in sections):
-        raise SystemExit("Every section needs an even number of lines (couplets)")
-    typical = statistics.median(l["end"] - l["start"] for l in sung)
+    if any(section["kind"] == "intro" for section in sections[1:]):
+        raise SystemExit("An intro section must come first")
+    intro_lines = len(sections[0]["lines"]) if sections and sections[0]["kind"] == "intro" else 0
+    if any(len(section["lines"]) % 2 for section in sections if section["kind"] != "intro"):
+        raise SystemExit("Every verse and chorus needs an even number of lines (couplets)")
+    if len(sung) <= intro_lines:
+        raise SystemExit("No verse or chorus lines to show")
+    typical = statistics.median(l["end"] - l["start"] for l in sung[intro_lines:])
 
     events = []
 
@@ -132,7 +141,7 @@ def main():
         text = text.replace("{", "(").replace("}", ")")
         events.append(f"Dialogue: 0,{stamp(start)},{stamp(end)},{style},,0,0,0,,{{\\pos(960,{y}){fx}}}{text}")
 
-    first_word = sung[0]["start"]
+    first_word = sung[intro_lines]["start"]      # the title card covers the spoken tag as well
     add(0.6, first_word - 0.7, "Title", 912, args.title, True)
     add(0.6, first_word - 0.7, "Sub", Y_ROW2, args.subtitle, True)
 
@@ -140,6 +149,8 @@ def main():
     for n, section in enumerate(sections):
         lines = sung[i:i + len(section["lines"])]
         i += len(lines)
+        if section["kind"] == "intro":
+            continue
         following = sung[i]["start"] if i < len(sung) else None
         last = lines[-1]
         last_end = min(last["end"], last["start"] + 1.2 * typical)   # the aligner stretches a section's last word
@@ -166,7 +177,8 @@ def main():
         handle.write(HEADER.format(font=args.font) + "\n".join(events) + "\n")
     print(f"{len(events)} events, {len(sung)} lines", file=sys.stderr)
     for section in sections:
-        print(f'{section["start"]:.3f}\t{section["label"]}')
+        if section["kind"] != "intro":
+            print(f'{section["start"]:.3f}\t{section["label"]}')
 
 
 if __name__ == "__main__":
