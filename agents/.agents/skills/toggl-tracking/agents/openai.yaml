@@ -1,0 +1,4 @@
+interface:
+  display_name: "Toggl Tracking"
+  short_description: "Preview today’s Sensory hours and export approved work"
+  default_prompt: "Use $toggl-tracking to preview my work so far and the tasks waiting for me."
