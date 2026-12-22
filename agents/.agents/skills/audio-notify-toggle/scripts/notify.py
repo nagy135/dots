@@ -5,6 +5,7 @@ from contextlib import closing
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import sys
 import time
@@ -130,6 +131,38 @@ def policy(change=None, requested_id=None):
     return thread_id, mode, enabled
 
 
+def project_metadata(thread_id):
+    """Use only the verified thread's project. Never send a workspace path."""
+    try:
+        if os.environ.get('T3CODE_THREAD_ID'):
+            home = Path(os.environ.get('T3CODE_HOME') or Path.home() / '.t3')
+            with readonly(home / 'userdata/statev2.sqlite') as db:
+                row = db.execute("""
+                    SELECT p.project_id, p.title FROM orchestration_v2_projection_threads t
+                    JOIN projection_projects p ON p.project_id = json_extract(t.payload_json, '$.projectId')
+                    WHERE t.thread_id = ?
+                """, (thread_id,)).fetchone()
+            if not row:
+                return {}
+            project_id, name = row
+        else:
+            home = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex')
+            with readonly(home / 'state_5.sqlite') as db:
+                row = db.execute('SELECT cwd FROM threads WHERE id = ?', (thread_id,)).fetchone()
+            if not row or not row[0] or Path(row[0]) == Path.home():
+                return {}
+            project_id, name = None, Path(row[0]).name
+        name = (name or '').strip()
+        if not name or len(name.encode('utf-16-le')) > 320 or re.search(r'[\x00-\x1f\x7f]', name):
+            return {}
+        metadata = {'projectName': name}
+        if project_id and re.fullmatch(r'[a-zA-Z0-9._:-]{1,128}', project_id):
+            metadata['projectId'] = project_id
+        return metadata
+    except (sqlite3.Error, OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -189,6 +222,7 @@ def main():
         print(json.dumps({'idempotencyKey': key}), file=sys.stderr, flush=True)
         payload = {'text': args.text, 'ttlSeconds': args.ttl}
         payload.update(threadId=args.thread_id, threadTitle=args.thread_title.strip())
+        payload.update(project_metadata(args.thread_id))
         if args.device: payload['deviceId'] = args.device
         result = api('/v1/messages', payload, key)
         deadline = time.monotonic() + max(0, args.wait)

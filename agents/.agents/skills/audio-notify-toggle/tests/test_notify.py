@@ -77,6 +77,26 @@ class NotificationTests(unittest.TestCase):
             self.assertEqual(self.send('--wait', '1'), result)
         self.assertEqual(self.post.call_count, 2)
 
+    def test_project_comes_from_the_verified_thread(self):
+        self.marker.touch()
+        self.t3.executescript("""
+            CREATE TABLE projection_projects (project_id, title);
+            INSERT INTO projection_projects VALUES ('p1','Audio'), ('p2','Other');
+            UPDATE orchestration_v2_projection_threads SET payload_json = json_set(payload_json, '$.projectId', 'p1');
+        """)
+        self.send()
+        sent = json.loads(self.post.call_args.args[0].data)
+        self.assertEqual((sent['projectId'], sent['projectName'], sent['text']), ('p1', 'Audio', 'Done'))
+
+    def test_native_project_omits_parent_directories(self):
+        self.marker.touch()
+        del os.environ['T3CODE_THREAD_ID']
+        self.codex.executescript("ALTER TABLE threads ADD COLUMN cwd; UPDATE threads SET cwd='/work/audio';")
+        self.send()
+        sent = json.loads(self.post.call_args.args[0].data)
+        self.assertEqual(sent['projectName'], 'audio')
+        self.assertNotIn('projectId', sent)
+
     def test_auto_rechecks_app_before_send(self):
         self.marker.touch()
         self.assertTrue(self.command('check')['enabled'])

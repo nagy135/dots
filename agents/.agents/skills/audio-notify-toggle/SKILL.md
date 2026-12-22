@@ -41,6 +41,8 @@ The server is `https://nixpi.tail6650cb.ts.net:8444` (Tailscale required). The r
 
 Use the current thread title. In T3, look it up with `t3_thread_read` using `T3CODE_THREAD_ID` if needed. If the title is unavailable, choose a short, descriptive task name. Keep it to one line and at most 80 characters, omitting secrets and private details. Preserve the thread ID and title in continuation summaries and reuse both for later updates and retries.
 
+The helper automatically includes the T3 project ID and display name, or the native Codex workspace folder name when available. They appear in history and do not change the spoken text.
+
 Pass `--thread-title` on every send. The helper uses the current T3 thread ID or, outside T3, the verified Codex thread ID. It rechecks role, settlement and the conversation's effective preference on every send. Keep the title stable across turns.
 
 Use the bundled helper (Python 3, standard library only):
