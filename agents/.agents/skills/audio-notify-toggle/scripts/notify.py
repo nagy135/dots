@@ -192,11 +192,18 @@ def main():
         if args.device: payload['deviceId'] = args.device
         result = api('/v1/messages', payload, key)
         deadline = time.monotonic() + max(0, args.wait)
-        while args.wait > 0 and any(d['status'] == 'queued' for d in result['deliveries']) and time.monotonic() < deadline:
+        while args.wait > 0 and any(d['status'] == 'queued' and not d.get('silent') for d in result['deliveries']) and time.monotonic() < deadline:
             time.sleep(min(1, max(0, deadline-time.monotonic())))
             result = api('/v1/messages/' + result['id'])
     print(json.dumps(result, indent=2))
-    if args.command == 'send' and args.wait > 0 and not all(d['status'] == 'spoken' for d in result['deliveries']): return 2
+    if args.command == 'send' and args.wait > 0:
+        # A sleeping device can sync its history later. Keep that receipt
+        # visible without holding up confirmation from the chosen speaker.
+        for delivery in result['deliveries']:
+            if delivery.get('silent') and delivery['status'] == 'queued':
+                continue
+            if delivery['status'] not in ('spoken', 'silent'):
+                return 2
     return 0
 
 if __name__ == '__main__':

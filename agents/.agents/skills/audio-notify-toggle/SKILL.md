@@ -35,7 +35,7 @@ Include the exact spoken text in the corresponding commentary update or final an
 
 ## Audio delivery
 
-The notification will be spoken aloud on every paired device unless a device is selected. Prefer one or two short sentences; omit credentials and unnecessarily sensitive content.
+Broadcast normally. The Mac controls automatic playback. Use `--device` only for an explicitly targeted send. Prefer one or two short sentences; omit credentials and unnecessarily sensitive content.
 
 The server is `https://nixpi.tail6650cb.ts.net:8444` (Tailscale required). The receiving device must be paired, listening, and reachable. Agent credentials live in `~/.config/audio-notifications/client.json` on the Mac and nixpi; never print them or embed them in source/APKs.
 
@@ -53,6 +53,6 @@ python3 scripts/notify.py status MESSAGE_ID
 
 `send` accepts `--device DEVICE_ID`, `--ttl 300`, and `--key UNIQUE_REQUEST_ID`. It generates an idempotency key if omitted and prints it before sending. Reuse that key and the same payload after an uncertain timeout; do not blindly send a new request that might speak twice. Keys/receipts are retained seven days after message expiry.
 
-`202` means queued, not spoken. Report spoken only when the delivery status is `spoken`; `failed`, `expired`, and a still-queued message are distinct results. A spoken receipt means Android's TTS engine finished, not proof that the person heard it. A skipped send exits 0 and is never a delivery receipt. For a submitted message, `--wait` exits 0 when all recipients report spoken and 2 for failed, expired, or still-queued delivery. An offline phone receives queued messages upon reconnection until their TTL expires (default five minutes).
+A `202` response means the server queued the message. Only `spoken` confirms playback completion. A `silent` receipt confirms a history copy. A queued copy with `silent: true` still awaits history sync and never plays automatically. The helper's `--wait` waits for audible recipients and accepts silent copies without waiting for offline history sync. It exits 2 on failure, expiry or pending audible playback at timeout. A skipped send exits 0 without a delivery receipt. Speech expires after five minutes by default.
 
 For pairing, run `python3 scripts/notify.py pair-code`. It creates a one-use code valid seven days; give that code to the user to enter in the app's pairing settings. Pairing a replacement installation creates a new device; remove obsolete devices only when requested with authenticated `DELETE /v1/devices/:id`.

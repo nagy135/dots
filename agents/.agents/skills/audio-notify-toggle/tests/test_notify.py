@@ -68,6 +68,15 @@ class NotificationTests(unittest.TestCase):
     def send(self, *args):
         return self.command('send', 'Done', '--thread-title', 'Tests', *args)
 
+    def test_wait_accepts_silent_history_and_offline_sync(self):
+        self.marker.touch()
+        for status in ('silent', 'queued'):
+            result = {'id': 'sent', 'deliveries': [
+                {'status': 'spoken'}, {'status': status, 'silent': True}]}
+            self.post.return_value.__enter__.return_value.read.return_value = json.dumps(result).encode()
+            self.assertEqual(self.send('--wait', '1'), result)
+        self.assertEqual(self.post.call_count, 2)
+
     def test_auto_rechecks_app_before_send(self):
         self.marker.touch()
         self.assertTrue(self.command('check')['enabled'])
