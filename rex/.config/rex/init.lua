@@ -332,6 +332,7 @@ rex.bind("`>v", "pane.split", { direction = "right" })
 rex.bind("`>shift+\\", "pane.split", { direction = "right" })  -- |
 rex.bind("`>\\", "pane.split", { direction = "right" })
 rex.bind("`>ctrl+k", "man_split")
+rex.bind("`>z", "pane.zoom")
 
 -- Pane focus
 rex.bind("`>h", "pane.focus", { direction = "left" })
