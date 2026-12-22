@@ -1,13 +1,13 @@
 ---
 name: terminal-notifier
-description: Send macOS summary or progress notifications with terminal-notifier. Use when the user requests terminal or macOS desktop notifications, for the current turn with `once` or `one time`, otherwise on every subsequent turn until they ask to stop.
+description: Use for explicit terminal notifications, $terminal-notifier, or ongoing Mac progress or summary updates. Route individual Mac or macOS notification requests to mac-notification.
 ---
 
 # Terminal Notifier
 
 ## Notification preference and duration
 
-As soon as the user asks for terminal or macOS desktop notifications, enable them for the current turn. By default, this also enables **terminal notifications for every subsequent run and turn in the conversation** until they say "stop notifying" or otherwise clearly ask to stop terminal notifications.
+For an individual Mac notification, use `mac-notification` alone. For explicit terminal notifications or ongoing Mac updates, enable them for the current turn. By default, this also enables **terminal notifications for every subsequent run and turn in the conversation** until they say "stop notifying" or otherwise clearly ask to stop terminal notifications.
 
 Accept the mode and duration as words after the skill mention (including a Markdown skill link) or in the notification request. Interpret `summary` and `progress` as modes, and `once` and `one time` as equivalent duration modifiers. The words can be supplied together or separately, with or without quotes; `one time` is one modifier even though it contains two words. Accept the duration before or after the mode.
 

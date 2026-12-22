@@ -1,0 +1,3 @@
+interface:
+  display_name: "Mac notification"
+  short_description: "Send a Mac alert that stays until dismissed"
