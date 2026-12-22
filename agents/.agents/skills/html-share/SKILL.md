@@ -1,17 +1,17 @@
 ---
 name: html-share
-description: "Publish an HTML file on nixpi at html.infiniter.tech and return a public browser link. Use when the user invokes $html-share or asks to share an HTML page through this host."
+description: "Publish an HTML file on Hetzner at html.infiniter.tech and return a public browser link. Use when the user invokes $html-share or asks to share an HTML page through this host."
 ---
 
 # HTML Share
 
-Copy the requested HTML file to nixpi and return its public URL. Use the
+Copy the requested HTML file to Hetzner and return its public URL. Use the
 existing static host directly; no Sites project, file relay, Nix rebuild or
 application service is needed for an upload.
 
 ## Destination
 
-- SSH: `infiniter@nixpi.tail6650cb.ts.net`
+- SSH: `infiniter@91.99.204.136`
 - Upload folder: `/var/www/html-sharing`
 - File `example.html` is served at `https://html.infiniter.tech/example`.
 - Links are public and stay available until their file is removed. There is
@@ -39,9 +39,9 @@ html_file='/absolute/path/page.html'
 html_slug='example'
 
 scp "$html_file" \
-  "infiniter@nixpi.tail6650cb.ts.net:/var/www/html-sharing/.${html_slug}.html.upload"
+  "infiniter@91.99.204.136:/var/www/html-sharing/.${html_slug}.html.upload"
 
-ssh -o BatchMode=yes infiniter@nixpi.tail6650cb.ts.net \
+ssh -o BatchMode=yes infiniter@91.99.204.136 \
   "chmod 644 /var/www/html-sharing/.${html_slug}.html.upload && mv /var/www/html-sharing/.${html_slug}.html.upload /var/www/html-sharing/${html_slug}.html"
 
 curl --fail --silent --show-error --head --max-time 30 \
