@@ -51,7 +51,7 @@ Preview the final Markdown before posting so quoting and blank lines render as
 shown. After posting, verify the host returned the comment/review ID or URL, and read it back.
 Use GitLab discussion replies for threaded feedback, rather than an unrelated
 top-level note; resolve the discussion with the discussions API only after the
-reply succeeds. Read [host operations](../full-send/references/hosts.md) for routes.
+reply succeeds. Read [host operations](../babysit-pr/references/hosts.md) for routes.
 Resolve a review thread only after its response was posted successfully.
 
 <!-- Adapted from https://github.com/t3dotgg/tstack/tree/1085050f3baed1ac724caa4a8166145fb2ac88af/skills/leaving-pr-comments (MIT). Local GitHub/GitLab support; do not overwrite blindly when updating. -->

@@ -53,7 +53,7 @@ GitLab:
 - Find existing MRs using `glab mr list --source-branch <branch> --repo <target-url>`;
   confirm source project and target branch to distinguish forks.
 - Create: `glab mr create --repo <target-url> --source-branch <branch> --target-branch <target-branch> --title <title> --description-file <file> --yes`.
-  For forks add `--head <source-project>`. Do not add `--auto-merge` in full-stop.
+  For forks add `--head <source-project>`. Do not add `--auto-merge` without explicit merge authorization.
 - Update: `glab mr update <iid> --repo <target-url> --description-file <file>`.
 - Read every page of `projects/<project>/merge_requests/<iid>/discussions?per_page=100`
   and `/notes?per_page=100` with `glab api --paginate`. Include all replies and
@@ -101,7 +101,7 @@ confirm that fact and report the local proof; do not invent a pipeline result.
 Approval can be reset by a push or rebase; re-read it after the final change.
 
 GitHub: inspect branch policy, checks and reviews on the latest head. Merge only
-under full-send or another explicit merge authorization, using the repository's
+under explicit merge authorization, using the repository's
 allowed strategy and `--match-head-commit <verified-sha>`. Never `--admin`.
 
 GitLab: require `detailed_merge_status=mergeable` plus verified pipeline,
@@ -116,27 +116,6 @@ use its supported train/auto-merge operation instead; never bypass it.
 After any merge/queue operation, re-read the request until the host confirms
 `merged`; a successful enqueue or enabled auto-merge is not a completed merge.
 Record the merge/squash SHA actually returned by the host.
-
-### Full-stop: prevent automatic merging
-
-Before work and before each push, and again at handoff:
-
-- GitHub: inspect automatic merge and queue state. Disable existing auto-merge
-  with `gh pr merge <url> --disable-auto`; remove an existing queue entry using
-  GitHub's dequeue operation. Re-read both states. Never call an ordinary merge
-  command or `--auto` while running full-stop.
-- GitLab: inspect auto-merge and merge-train membership. Cancel existing auto-merge
-  using `POST projects/<project>/merge_requests/<iid>/cancel_auto_merge` on servers
-  supporting it. On older servers use `/cancel_merge_when_pipeline_succeeds` and
-  inspect its response body: HTTP 201 alone can contain `status=error`.
-  Cancellation also removes a queued MR from its merge train; verify that through
-  the MR/train API. Use the server's documented train removal endpoint if needed.
-  Never call `glab mr merge` to disable automatic merging: it is a merge operation,
-  and the CLI defaults to enabling auto-merge when CI is running.
-
-If you cannot verify automatic merging is disabled, stop before editing or pushing
-and report the blocker. Full-stop never authorizes merging, a queue/train entry,
-or a push to the target/default branch, including through a delegate.
 
 ## Monitoring
 

@@ -5,7 +5,7 @@ description: File a concise GitHub pull request or GitLab merge request when ask
 
 # File PR
 
-Read [host operations](../full-send/references/hosts.md) for host detection,
+Read [host operations](../babysit-pr/references/hosts.md) for host detection,
 GitHub/GitLab commands, readiness checks, and monitoring. In this skill,
 "PR" includes a GitLab merge request; use the actual request target branch.
 
@@ -48,7 +48,7 @@ secrets and private details.
 Use the host-specific create command from the reference, with an explicit
 source and target repository/branch and a description file. Honor repository
 templates. Open a real PR rather than a draft so review bots run, unless the user
-requests a draft. In full-stop, never enable auto-merge during creation.
+requests a draft. Never enable auto-merge during creation without explicit merge authorization.
 In T3 Code, call `link_pull_request` with the full URL as the next tool call
 after creating, taking over, or pushing a PR/MR.
 

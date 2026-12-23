@@ -5,7 +5,7 @@ description: Monitor a GitHub PR or GitLab MR through review and CI when asked t
 
 # Babysit PR
 
-Read [host operations](../full-send/references/hosts.md) for host detection,
+Read [host operations](references/hosts.md) for host detection,
 GitHub/GitLab commands, readiness checks, and monitoring. In this skill,
 "PR" includes a GitLab merge request; use the actual request target branch.
 
