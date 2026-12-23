@@ -1,0 +1,3 @@
+interface:
+  display_name: "Swarm Captain"
+  short_description: "Delegate tasks in T3 Code and show evidence before merging"
