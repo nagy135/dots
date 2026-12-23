@@ -1,0 +1,4 @@
+interface:
+  display_name: "Security Findings"
+  short_description: "Read the newest security scan and propose fixes for approval"
+  default_prompt: "Use $security-findings to check this project's newest security scan and propose fixes."
