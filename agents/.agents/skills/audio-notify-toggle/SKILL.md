@@ -37,7 +37,7 @@ Include the exact spoken text in the corresponding commentary update or final an
 
 Broadcast normally. The Mac controls automatic playback. Use `--device` only for an explicitly targeted send. Prefer one or two short sentences; omit credentials and unnecessarily sensitive content.
 
-The server is `https://nixpi.tail6650cb.ts.net:8444` (Tailscale required). The receiving device must be paired, listening, and reachable. Agent credentials live in `~/.config/audio-notifications/client.json` on the Mac and nixpi; never print them or embed them in source/APKs.
+The server is `https://hetzner.tail6650cb.ts.net:8444` (Tailscale required). The receiving device must be paired, listening, and reachable. Agent credentials live in `~/.config/audio-notifications/client.json` on the Mac and nixpi; never print them or embed them in source/APKs.
 
 Use the current thread title. In T3, look it up with `t3_thread_read` using `T3CODE_THREAD_ID` if needed. If the title is unavailable, choose a short, descriptive task name. Keep it to one line and at most 80 characters, omitting secrets and private details. Preserve the thread ID and title in continuation summaries and reuse both for later updates and retries.
 
