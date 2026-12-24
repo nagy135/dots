@@ -45,12 +45,10 @@ Start every spoken message, including progress updates, with `<thread title> upd
 
 ## Written copy in chat
 
-After sending the final notification, wait for its receipt before replying. When at least one device reports `spoken`, write the normal answer first, then end it with this Markdown footer, preserving the blank lines around the horizontal rule:
+After sending the final notification, wait for its receipt before replying. When at least one device reports `spoken`, write the normal answer first, then leave one blank line before the quoted footer. Omit the horizontal rule.
 
 ```markdown
 <normal answer>
-
----
 
 > `audio-notify:`\
 > <summary>
