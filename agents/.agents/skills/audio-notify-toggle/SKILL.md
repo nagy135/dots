@@ -50,10 +50,11 @@ After sending the final notification, wait for its receipt before replying. When
 
 ---
 
-audio notify: <exact message passed to send>
+audio notify:\
+<summary>
 ```
 
-Copy the full message verbatim, including the thread title and `update,` prefix. Keep the label out of the spoken message. Put nothing after the footer. For requested spoken progress, include its exact text in the corresponding Work update.
+Use a Markdown hard line break after `audio notify:` so the summary starts on the next line. Copy the spoken summary verbatim, omitting only the leading `<thread title> update, ` from the footer. Keep that prefix in the audio and leave the label unspoken. Put nothing after the footer. For requested spoken progress, include its exact text in the corresponding Work update.
 
 Omit the footer for disabled or skipped sends and whenever playback is unconfirmed. Report pending, silent-only or failed delivery accurately in the answer, including any partial failure before the footer.
 
