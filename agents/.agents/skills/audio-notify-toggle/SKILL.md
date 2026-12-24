@@ -23,6 +23,13 @@ These preferences apply to this conversation across turns and compaction. Settle
 
 Use the returned `enabled` value. On `skipped`, missing metadata or any check failure, stay silent. If a requested preference change could not be verified, tell the user in writing. Never bypass the helper or supply a different identity.
 
+## Work status
+
+After resolving the preference, use exactly one of these lines as the entire skill announcement in Work (commentary). Show it once per verified user-facing turn, including disabled turns. If already shown, repeat only when the status changes. Never speak this line.
+
+- `audio-notify: enabled ✅`
+- `audio-notify: disabled ❌`
+
 ## What to speak
 
 When enabled, send one brief spoken summary when the turn's work finishes. Explain the outcome or blocker, with no startup announcement. If specifically asked for spoken progress, also speak meaningful milestones during that turn while enabled. Leave other notification channels alone.
@@ -31,7 +38,19 @@ Start every spoken message, including progress updates, with `<thread title> upd
 
 ## Written copy in chat
 
-Include the exact spoken text in the corresponding commentary update or final answer, even if delivery fails. Add details separately as needed. Report delivery failures accurately. A skipped send needs no announcement.
+On every enabled turn, wait for the final notification receipt before replying. When at least one device reports `spoken`, write the normal answer first, then end it with this Markdown footer, preserving the blank lines around the horizontal rule:
+
+```markdown
+<normal answer>
+
+---
+
+audio notify: <exact message passed to send>
+```
+
+Copy the full message verbatim, including the thread title and `update,` prefix. Keep the label out of the spoken message. Put nothing after the footer. For requested spoken progress, include its exact text in the corresponding Work update.
+
+Omit the footer for disabled or skipped sends and whenever playback is unconfirmed. Report pending, silent-only or failed delivery accurately in the answer, including any partial failure before the footer.
 
 ## Audio delivery
 

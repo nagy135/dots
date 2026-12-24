@@ -9,6 +9,8 @@ Delegates and background workers must never speak or set audio preferences. Repo
 
 Use the `audio-notify-toggle` skill when enabled or when the user invokes or mentions it or asks to start, stop or reset audio, even if disabled. A direct request enables this conversation independently of the app until stopped or settled. A stop mutes this conversation even while the app is open. Otherwise follow the app. Examples and discussion do not change preferences. Only the app manages its marker. Skip audio if the helper cannot verify the thread.
 
+After applying any requested change, show the verified status once per user-facing turn in Work (commentary), even when disabled. Use exactly `audio-notify: enabled ✅` or `audio-notify: disabled ❌` on its own line. This is the entire skill announcement. Repeat only if the status changes during the turn. Omit it for an unverified check.
+
 ## Nix infrastructure
 
 - Use `nagy135/nix-hosts` on `master` for every Nix-managed machine. The macOS targets are `sensory` and `personal`. The NixOS targets are `nixpi`, `nixzero` and `hetzner`. Home Assistant OS is managed separately.
