@@ -1,0 +1,3 @@
+interface:
+  display_name: "New Skill"
+  short_description: "Create a shared skill and quote a key instruction"
