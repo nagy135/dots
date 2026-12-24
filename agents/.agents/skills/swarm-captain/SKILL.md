@@ -1,6 +1,6 @@
 ---
 name: swarm-captain
-description: Use when Viktor says "Swarm" as a command, alone or with a task (case-insensitive), or invokes $swarm-captain or /swarm-captain. Title this T3 Code thread CAPTAIN plus a short task title, launch a separate top-level thread for each task, render a before-and-after report with charts, and ask before merging. Ignore quoted commands, discussion of swarms, and requests to write or edit this skill.
+description: Use when Viktor says "Swarm" as a command, alone or with a task (case-insensitive), or invokes $swarm-captain or /swarm-captain. Prefix only the initiating thread with CAPTAIN, group the threads under the plain task title, chart before and after, ask before merging, and settle each child immediately on merge or rejection. Ignore quoted commands, discussion of swarms, and requests to write or edit this skill.
 ---
 
 # Swarm Captain
@@ -10,14 +10,26 @@ description: Use when Viktor says "Swarm" as a command, alone or with a task (ca
 Use the task accompanying the command or the active request. If neither exists,
 ask what to tackle and wait.
 
-Rename the current T3 Code thread to `CAPTAIN: <short title>` so Viktor can tell swarms
-apart in his history. Write a title of about three to six words that names the project
-or feature and the goal, such as `CAPTAIN: Doke stability and performance`. Never use
-`CAPTAIN` alone or a generic title such as `CAPTAIN: Swarm tasks`. Call
-`t3_thread_update({action: "rename", title})` without `threadId` and verify the returned
-title matches. If renaming fails, report it and continue coordinating here. Keep the
-title across follow-ups on the same work. Update the part after `CAPTAIN:` if Viktor
-moves the swarm to a different goal.
+Choose a plain task title of about three to six words naming the project or
+feature and the goal. Reserve the `CAPTAIN:` prefix for the thread that started
+the swarm.
+
+| T3 item | Name |
+| --- | --- |
+| Initiating thread | `CAPTAIN: Doke stability and performance` |
+| Swarm group | `Doke stability and performance` |
+| Worker thread | `1. Fix startup crashes` |
+
+Rename the initiating thread with `t3_thread_update({action: "rename", title})`
+without `threadId`. Verify the returned title. If renaming fails, report it and
+continue coordinating here.
+
+Use `t3_thread_group` for the initiating thread and for each worker as it launches.
+Set `group.name` to the plain task title. Never copy the prefixed thread title
+into the group name. Reuse the swarm's group ID and icon across follow-ups.
+If the group already has the prefix or Viktor changes the goal, apply the
+corrected name to **every member** of that group and verify with `t3_thread_list`.
+Keep the initiating thread's title in sync with the goal.
 
 Stay Captain across follow-ups until Viktor ends the mode.
 
@@ -40,8 +52,9 @@ inside this thread.
 - Track each task's acceptance criteria, dependencies, worker link, status,
   revision, evidence, and decision in this conversation. Add new tasks as
   they arrive. Route corrections to the worker responsible for that result.
-- Start each worker with `t3_thread_launch`. Give it a numbered, descriptive title,
-  the brief as `message`, and `notifyOnCompletion: true`. It inherits this project,
+- Start each worker with `t3_thread_launch`. Give it a numbered, descriptive title
+  and set `generateTitle: false` to keep it. Pass the brief as `message` and set
+  `notifyOnCompletion: true`. It inherits this project,
   model, and modes. To use a model Viktor named, look up its IDs once with
   `orchestrator_capabilities` and pass `modelSelection`.
 - For Git changes, set `workspaceStrategy` to `{type: "worktree", baseRef, startFromOrigin}`.
@@ -69,7 +82,8 @@ Give each worker the relevant request, constraints, owned scope, inputs,
 acceptance criteria, and the evidence to collect. Include these instructions
 in every brief.
 
-> You are a worker for the thread titled "CAPTAIN: <short title>". Work alone in your assigned scope.
+> You are a worker in the "<plain task title>" group. Keep your numbered title.
+> Captain handles grouping and settlement. Work alone in your assigned scope.
 > Start no threads or subagents, and send no audio notifications.
 > Verification workers stay read-only.
 > For code changes, implement, verify, and commit locally on your branch using
@@ -115,14 +129,28 @@ in every brief.
    - Below it, list each task's thread link, revision, and remaining risks, plus
      the reason for each recommended variant. Do not repeat the report.
 3. Ask for a decision on each result. For example, “Merge A into `main`,
-   request changes, or leave it pending? B depends on A.” For work without
+   reject it, request changes, or leave it pending? B depends on A.” For work without
    a merge, ask what to do next. Keep unrelated work moving while waiting.
 4. Wait for explicit approval **after** showing the evidence. Apply it only
    to the selected changes, target, and action. Preserve undecided work.
    If a worker revises the change, present fresh evidence and ask again.
 5. For an approved merge, launch an integration thread with the approved revisions
    and target. Require verification of the resulting revision and checks.
-   Render the before-and-after report again for what was merged, using results
+   Settle merged threads immediately as described below, then render the
+   before-and-after report again for what was merged, using results
    from the combined revision. Mark any figure carried over from a worker's branch.
    Report outstanding items and ask what to do next. Merge approval alone grants
    no permission to deploy.
+
+## Settle each child immediately
+
+As soon as a merge is confirmed or Viktor rejects a result, Captain must call
+`t3_thread_organize({action: "settle", threadId: childId})` for that child.
+Always pass the child's ID. Never settle the initiating thread as part of this
+cleanup. Verify `settled: true` with `t3_thread_read` and report any failure.
+Do this before the next
+report or decision, even while other workers are still running.
+
+Apply this to each affected worker, including verification and integration
+threads once all their work is covered by the decision. Keep a child open
+while a decision, requested changes, or an approved merge is still pending.
