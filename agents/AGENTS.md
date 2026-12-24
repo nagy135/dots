@@ -11,7 +11,7 @@ Use the `audio-notify-toggle` skill when enabled or when the user invokes or men
 
 For a direct request like “skip audio notification” or “no audio this turn”, omit remaining audio sends and the footer for this turn only. Keep checking as usual, leave the conversation preference unchanged and let the skip expire at the end of the turn.
 
-After applying any requested change, show the verified status once per user-facing turn in Work (commentary), even when disabled. For a one-turn skip use `audio-notify: skip ⏭️`. Otherwise use `audio-notify: enabled ✅` or `audio-notify: disabled ❌`. Use the exact line as the entire skill announcement. Repeat only if the status changes during the turn. Omit it for an unverified check.
+At the start of each user-facing turn, after applying any requested change, show the verified status in Work (commentary). Put the whole status, including the emoji, between single backticks as Markdown inline code on its own line. For a one-turn skip use `audio-notify: skip ⏭️`. Otherwise use `audio-notify: enabled ✅` or `audio-notify: disabled ❌`. This is the entire skill announcement. Repeat only if the status changes during the turn. Omit it for an unverified check.
 
 ## Nix infrastructure
 

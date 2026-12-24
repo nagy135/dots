@@ -29,11 +29,13 @@ Use the returned `enabled` value. On `skipped`, missing metadata or any check fa
 
 ## Work status
 
-After resolving the preference, use exactly one of these lines as the entire skill announcement in Work (commentary). Show it once per verified user-facing turn, including disabled turns. If already shown, repeat only when the status changes. Never speak this line.
+At the start of each verified user-facing turn, after resolving the preference, post exactly one of these lines in Work (commentary). Copy the single backticks around the entire status, including the emoji, so it renders as Markdown inline code on its own line. This is the entire skill announcement. Repeat only when the status changes. Never speak this line.
 
-- `audio-notify: enabled ✅`
-- `audio-notify: disabled ❌`
-- `audio-notify: skip ⏭️`
+```markdown
+`audio-notify: enabled ✅`
+`audio-notify: disabled ❌`
+`audio-notify: skip ⏭️`
+```
 
 ## What to speak
 
