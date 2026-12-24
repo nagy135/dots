@@ -7,9 +7,11 @@
 
 Delegates and background workers must never speak or set audio preferences. Report results to the parent. In user-facing threads, silently run `python3 "$HOME/.agents/skills/audio-notify-toggle/scripts/notify.py" check` at turn start and before replying. On nixpi without Python on PATH, use `nix-shell -p python3 --run` with that command.
 
-Use the `audio-notify-toggle` skill when enabled or when the user invokes or mentions it or asks to start, stop or reset audio, even if disabled. A direct request enables this conversation independently of the app until stopped or settled. A stop mutes this conversation even while the app is open. Otherwise follow the app. Examples and discussion do not change preferences. Only the app manages its marker. Skip audio if the helper cannot verify the thread.
+Use the `audio-notify-toggle` skill when enabled or when the user invokes or mentions it or asks to start, skip, stop or reset audio, even if disabled. A request to enable audio applies to this conversation independently of the app until stopped or settled. A stop mutes this conversation even while the app is open. Otherwise follow the app. Examples and discussion do not change preferences or trigger a skip. Only the app manages its marker. Skip audio if the helper cannot verify the thread.
 
-After applying any requested change, show the verified status once per user-facing turn in Work (commentary), even when disabled. Use exactly `audio-notify: enabled ✅` or `audio-notify: disabled ❌` on its own line. This is the entire skill announcement. Repeat only if the status changes during the turn. Omit it for an unverified check.
+For a direct request like “skip audio notification” or “no audio this turn”, omit remaining audio sends and the footer for this turn only. Keep checking as usual, leave the conversation preference unchanged and let the skip expire at the end of the turn.
+
+After applying any requested change, show the verified status once per user-facing turn in Work (commentary), even when disabled. For a one-turn skip use `audio-notify: skip ⏭️`. Otherwise use `audio-notify: enabled ✅` or `audio-notify: disabled ❌`. Use the exact line as the entire skill announcement. Repeat only if the status changes during the turn. Omit it for an unverified check.
 
 ## Nix infrastructure
 

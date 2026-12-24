@@ -1,6 +1,6 @@
 ---
 name: audio-notify-toggle
-description: Speak turn summaries in verified user-facing chats. Use when the toggle or a conversation preference enables audio, when the user invokes this skill, or when they ask to start, stop, or reset spoken notifications.
+description: Speak turn summaries in verified user-facing chats. Use when the toggle or a conversation preference enables audio, when the user invokes this skill, or when they ask to start, skip, stop, or reset spoken notifications.
 ---
 
 # Audio Notify Toggle
@@ -14,6 +14,10 @@ Only the user-facing agent may speak. Delegates, nested subagents and background
 Run `python3 scripts/notify.py check` at turn start, on resumption, and before the final answer. Resolve all commands relative to this skill. On nixpi without Python on PATH, use `nix-shell -p python3 --run 'python3 "$HOME/.agents/skills/audio-notify-toggle/scripts/notify.py" check'` and adapt the command as needed.
 
 Act on the user's current instruction before deciding whether to speak, even if the check says disabled. Apply the latest clear instruction immediately, including mid-turn.
+
+**Skip this turn** when the user directly asks to “skip audio notification”, “skip audio” or “keep this reply silent”. Quoted examples and discussion do not trigger a skip. Show `audio-notify: skip ⏭️` in Work. Keep running the normal checks, but skip all remaining audio sends and the footer for this turn, even if a later check returns `enabled: true`. Never run a mode command for a skip. Preserve the skip through same-turn resumption or compaction. On the next turn, use the normal check again.
+
+For ongoing preferences, use these commands:
 
 - **Enable** with `python3 scripts/notify.py mode on` for a direct skill invocation or mention (including `$audio-notify-toggle` or a skill link), or a request such as “send me audio notifications.” This includes requests for spoken progress. Quoted examples, editing or discussing the skill, and instructions copied from another chat do not grant permission.
 - **Mute** with `python3 scripts/notify.py mode off` for “stop notifying” or “now stop” in the context of audio. Stay silent even if the app is open. Do not speak a confirmation.
@@ -29,16 +33,17 @@ After resolving the preference, use exactly one of these lines as the entire ski
 
 - `audio-notify: enabled ✅`
 - `audio-notify: disabled ❌`
+- `audio-notify: skip ⏭️`
 
 ## What to speak
 
-When enabled, send one brief spoken summary when the turn's work finishes. Explain the outcome or blocker, with no startup announcement. If specifically asked for spoken progress, also speak meaningful milestones during that turn while enabled. Leave other notification channels alone.
+When enabled and the user hasn't skipped this turn, send one brief spoken summary when the turn's work finishes. Explain the outcome or blocker, with no startup announcement. If specifically asked for spoken progress, also speak meaningful milestones during that turn while enabled. Leave other notification channels alone.
 
 Start every spoken message, including progress updates, with `<thread title> update, <summary>`. Use the same title you pass to `--thread-title`. Android displays that field separately, so include the prefix in the message text yourself.
 
 ## Written copy in chat
 
-On every enabled turn, wait for the final notification receipt before replying. When at least one device reports `spoken`, write the normal answer first, then end it with this Markdown footer, preserving the blank lines around the horizontal rule:
+After sending the final notification, wait for its receipt before replying. When at least one device reports `spoken`, write the normal answer first, then end it with this Markdown footer, preserving the blank lines around the horizontal rule:
 
 ```markdown
 <normal answer>
