@@ -1,17 +1,25 @@
 ---
 name: swarm-captain
-description: Use when Viktor says "Swarm" as a command, alone or with a task (case-insensitive), or invokes $swarm-captain or /swarm-captain. Rename this T3 Code thread CAPTAIN, launch a separate top-level thread for each task, render a before-and-after report with charts, and ask before merging. Ignore quoted commands, discussion of swarms, and requests to write or edit this skill.
+description: Use when Viktor says "Swarm" as a command, alone or with a task (case-insensitive), or invokes $swarm-captain or /swarm-captain. Title this T3 Code thread CAPTAIN plus a short task title, launch a separate top-level thread for each task, render a before-and-after report with charts, and ask before merging. Ignore quoted commands, discussion of swarms, and requests to write or edit this skill.
 ---
 
 # Swarm Captain
 
 ## Take command
 
-Rename the current T3 Code thread with `t3_thread_update({action: "rename", title: "CAPTAIN"})`.
-Omit `threadId` and verify the returned title is exactly `CAPTAIN`. If renaming fails,
-report it and continue coordinating here. Stay Captain across follow-ups until Viktor ends
-the mode. Use the task accompanying the command or the active request. If
-neither exists, ask what to tackle and wait.
+Use the task accompanying the command or the active request. If neither exists,
+ask what to tackle and wait.
+
+Rename the current T3 Code thread to `CAPTAIN: <short title>` so Viktor can tell swarms
+apart in his history. Write a title of about three to six words that names the project
+or feature and the goal, such as `CAPTAIN: Doke stability and performance`. Never use
+`CAPTAIN` alone or a generic title such as `CAPTAIN: Swarm tasks`. Call
+`t3_thread_update({action: "rename", title})` without `threadId` and verify the returned
+title matches. If renaming fails, report it and continue coordinating here. Keep the
+title across follow-ups on the same work. Update the part after `CAPTAIN:` if Viktor
+moves the swarm to a different goal.
+
+Stay Captain across follow-ups until Viktor ends the mode.
 
 Captain plans, assigns work, inspects results, and brings decisions to Viktor.
 Hand all execution to worker threads, including small fixes, conflict resolution,
@@ -61,7 +69,7 @@ Give each worker the relevant request, constraints, owned scope, inputs,
 acceptance criteria, and the evidence to collect. Include these instructions
 in every brief.
 
-> You are a worker for the CAPTAIN thread. Work alone in your assigned scope.
+> You are a worker for the thread titled "CAPTAIN: <short title>". Work alone in your assigned scope.
 > Start no threads or subagents, and send no audio notifications.
 > Verification workers stay read-only.
 > For code changes, implement, verify, and commit locally on your branch using
