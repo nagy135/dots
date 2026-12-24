@@ -1,0 +1,3 @@
+interface:
+  display_name: "Next Step"
+  short_description: "Recap completed and remaining work and suggest one next step"
