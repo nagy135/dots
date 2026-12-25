@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+source_dir="$HOME/Code/keyfold/Sources/Keyfold"
+if [[ $(uname -s) != Darwin || ! -f "$source_dir/Vault.swift" || ! -f "$source_dir/Picker.swift" ]]; then
+  echo 'Run on the vault Mac with Keyfold checked out at ~/Code/keyfold.' >&2
+  exit 1
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+swiftc "$source_dir/Vault.swift" "$source_dir/Picker.swift" "$(dirname "$0")/main.swift" -o "$work/add" </dev/null
+"$work/add" "$@"

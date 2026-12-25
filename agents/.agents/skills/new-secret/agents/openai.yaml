@@ -1,0 +1,4 @@
+interface:
+  display_name: "New Secret"
+  short_description: "Save a password privately in your Mac’s Keyfold vault"
+  default_prompt: "Use $new-secret to add a password to Keyfold."
