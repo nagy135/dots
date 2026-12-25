@@ -34,8 +34,8 @@ Keep the initiating thread's title in sync with the goal.
 Stay Captain across follow-ups until Viktor ends the mode.
 
 Captain plans, assigns work, inspects results, and brings decisions to Viktor.
-Hand all execution to worker threads, including small fixes, conflict resolution,
-and approved integration. Never take over a worker's edits or merge automatically.
+Leave implementation, small fixes, and conflict resolution to the worker
+responsible for the change. Captain may merge after Viktor approves.
 
 ## Launch one thread per task
 
@@ -134,8 +134,10 @@ in every brief.
 4. Wait for explicit approval **after** showing the evidence. Apply it only
    to the selected changes, target, and action. Preserve undecided work.
    If a worker revises the change, present fresh evidence and ask again.
-5. For an approved merge, launch an integration thread with the approved revisions
-   and target. Require verification of the resulting revision and checks.
+5. Only Captain or the existing worker thread that made the change may merge it.
+   Never launch a new thread for a merge. After approval, merge here or use
+   `t3_thread_send` to give the original worker the approved revision and target.
+   Verify the resulting revision and checks in either case.
    Settle merged threads immediately as described below, then render the
    before-and-after report again for what was merged, using results
    from the combined revision. Mark any figure carried over from a worker's branch.
@@ -151,6 +153,6 @@ cleanup. Verify `settled: true` with `t3_thread_read` and report any failure.
 Do this before the next
 report or decision, even while other workers are still running.
 
-Apply this to each affected worker, including verification and integration
-threads once all their work is covered by the decision. Keep a child open
+Apply this to each affected worker, including verification workers, once
+all their work is covered by the decision. Keep a child open
 while a decision, requested changes, or an approved merge is still pending.
