@@ -1,6 +1,6 @@
 ---
 name: rapove-novinky-post
-description: Make one Slovak Instagram feed post for @rapove_novinky from the latest completed slovak-politics-rap video or a specific archived episode. Reword its summary, reuse a reviewed still and keep a local posting history.
+description: Make one Slovak Instagram feed post for @rapove_novinky from the latest completed rapove-novinky-generate video or a specific archived episode. Reword its summary, reuse a reviewed still and keep a local posting history.
 ---
 
 # Rapové novinky on Instagram

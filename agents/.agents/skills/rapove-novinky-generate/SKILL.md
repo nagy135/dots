@@ -1,9 +1,9 @@
 ---
-name: slovak-politics-rap
+name: rapove-novinky-generate
 description: Turn the week's Slovak political news into an original Bratislava crew-rap news bulletin on Suno. Use for explicit runs of this job. Return a Suno link by default. Download an illustrated lyric video for chat or publish it on YouTube only when requested.
 ---
 
-# Slovak politics rap
+# Generate Rapové novinky
 
 ## Choose the mode
 
@@ -11,9 +11,9 @@ Run through the requested stage and stop there.
 
 | Mode | Example invocation | Result |
 | --- | --- | --- |
-| Create (default) | `$slovak-politics-rap` | Research the news, write the lyrics, generate the song and return its Suno link. |
-| Download | `$slovak-politics-rap also download` or `download` | Complete Create, export the selected song and deliver the illustrated MP4 with burned-in lyrics and its thumbnail in chat. |
-| Deploy | `$slovak-politics-rap deploy`, `also on YouTube` or an equivalent request to publish on YouTube | Complete Download, publish once on **Rapové Novinky** and return the verified public watch URL. |
+| Create (default) | `$rapove-novinky-generate` | Research the news, write the lyrics, generate the song and return its Suno link. |
+| Download | `$rapove-novinky-generate also download` or `download` | Complete Create, export the selected song and deliver the illustrated MP4 with burned-in lyrics and its thumbnail in chat. |
+| Deploy | `$rapove-novinky-generate deploy`, `also on YouTube` or an equivalent request to publish on YouTube | Complete Download, publish once on **Rapové Novinky** and return the verified public watch URL. |
 
 An explicit request to make a video counts as Download. Use Create whenever the operator gives no mode, including a topic alone. Only an explicit download or deploy request authorizes an export. Only Deploy permits YouTube authentication, channel checks or uploads. A YouTube source, a mention in the topic or an instruction to skip YouTube never authorizes publication.
 
