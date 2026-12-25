@@ -5,6 +5,8 @@ description: Make one Slovak Instagram feed post for @rapove_novinky from the la
 
 # Rapové novinky on Instagram
 
+Always communicate with Viktor in English, including progress updates, questions, approval requests, spoken notifications and final replies. Keep the image title and Instagram caption in Slovak. When showing Slovak content in chat, introduce and explain it in English.
+
 Use the Mac and the sibling instagram publisher. Read the instagram skill. This workflow supplies the image, caption and receipt archive. No new song, image generation, YouTube publication or account switching is needed.
 
 1. Set `tool="$HOME/.agents/skills/rapove-novinky-post/scripts/archive.ts"` and run `node "$tool" source`. Use the latest completed video, or pass its folder name after `source` if Viktor specified one. If none exists, explain what is missing. Never silently substitute unrelated media.

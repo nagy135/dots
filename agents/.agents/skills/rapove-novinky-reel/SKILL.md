@@ -5,6 +5,8 @@ description: Make the next short vertical Instagram Reel for @rapove_novinky fro
 
 # Rapové novinky Reels
 
+Always communicate with Viktor in English, including progress updates, questions, approval requests, spoken notifications and final replies. Keep the lyrics, on-screen text and Instagram caption in Slovak. When showing Slovak content in chat, introduce and explain it in English.
+
 Run on Viktor's Mac. Use the existing episode and the sibling Instagram publisher. Never start a song, download from Suno, generate images, create a photo post or upload to YouTube as part of this skill.
 
 ## Select one part
