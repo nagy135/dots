@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process'
 import { draft, macClient } from '../../instagram/scripts/publisher.ts'
 
 const root = join(homedir(), 'Documents', 'rapove-novinky')
+const hashtags = '#slovensko #politika #satira #novinky #rap'
 const read = (file: string) => readFileSync(file, 'utf8').trim()
 const record = (file: string) => JSON.parse(read(file))
 const folders = (path: string) =>
@@ -98,6 +99,11 @@ Dialogue: 0,0:00:00.00,0:00:01.00,Title,,0,0,0,,${title}
 `
 }
 
+function captionBody(caption: string) {
+  const text = caption.trim()
+  return text.endsWith(hashtags) ? text.slice(0, -hashtags.length).trimEnd() : text
+}
+
 function canonical(s: string) {
   return s
     .toLowerCase()
@@ -108,11 +114,14 @@ export function prepare(video: string, image: string, caption: string, base = ro
   const src = source(video, base)
   if (!src.images.some((s) => s.image === image))
     throw Error('Choose a reviewed shot from this video')
-  const plain = canonical(caption)
+  const body = captionBody(caption)
+  if (/#[_\p{L}\p{N}]/u.test(body)) throw Error('Write the caption without hashtags')
+  const plain = canonical(body)
+  caption = `${body}\n\n${hashtags}`
   if (
     !plain ||
     caption.length > 2200 ||
-    [src.description, ...src.history.map((h) => h.caption)].some((t) =>
+    [src.description, ...src.history.map((h) => captionBody(h.caption))].some((t) =>
       canonical(t).includes(plain),
     )
   )
@@ -197,11 +206,8 @@ export async function publish(
   writeFileSync(lock, basename(dir), { flag: 'wx' })
   try {
     const src = source(data.video, base)
-    if (
-      src.history.some(
-        (h) => h.status !== 'draft' && canonical(h.caption) === canonical(post.caption),
-      )
-    )
+    const plain = canonical(captionBody(post.caption))
+    if (src.history.some((h) => h.status !== 'draft' && canonical(captionBody(h.caption)) === plain))
       throw Error('Check earlier attempt first')
     const api = connect()
     save(meta, { ...data, status: 'submitting' })

@@ -45,12 +45,19 @@ test('latest verified video, unique stills, separate drafts and local history', 
   assert.equal(source('z', root).images.length, 2)
   assert.throws(() => source('new', root))
   const make = (cap: string) => prepare('a', 'shots/a.png', cap, root)
+  const tags = '#slovensko #politika #satira #novinky #rap'
+  assert.throws(() => make(tags), /fresh/)
+  assert.throws(() => make('Text #extra'), /without hashtags/)
+  assert.throws(() => make('x'.repeat(2200 - tags.length - 1)), /fresh/)
+  assert.throws(() => make('Doprava a dotácie!\n\n' + tags), /fresh/)
   assert.throws(() => make('Doprava a dotácie!'))
   assert.throws(() => prepare('a', '../bad.png', 'Druhý', root))
   assert.throws(() => prepare('z', 'shots/a.png', 'Text', root), /Missing video title/)
   writeFileSync(join(root, 'videos/z/lyrics.txt'), '# Žltý vlak\n[Verse 1]')
   assert.equal(source('z', root).title, 'Žltý vlak')
-  const first = make('Vlaky za polovicu.')
+  const first = make('Vlaky za polovicu.\n\n\n')
+  const expected = 'Vlaky za polovicu.\n\n' + tags
+  assert.equal(first.caption, expected)
   assert.equal(first.title, title)
   // Locate the white lettering on the solid blue fixture.
   const pixels = execFileSync('ffmpeg', [
@@ -87,6 +94,7 @@ test('latest verified video, unique stills, separate drafts and local history', 
   const mock = () => ({
     publish: async (file: string, url: string, key: string) => {
       assert.equal(file, join(first.dir, 'post.json'))
+      assert.equal(JSON.parse(readFileSync(file, 'utf8')).caption, expected)
       assert.equal(key, first.fingerprint)
       assert.equal(url, 'relay')
       count++
@@ -101,9 +109,11 @@ test('latest verified video, unique stills, separate drafts and local history', 
   assert.equal(saved.permalink, 'https://example.test/123')
   assert.equal(saved.status, 'published')
   assert.equal(saved.media, '123')
-  const second = prepare('a', 'shots/b.png', 'Odkiaľ príde voda?', root)
+  assert.equal(saved.caption, expected)
+  const second = prepare('a', 'shots/b.png', 'Odkiaľ príde voda?\n' + tags, root)
+  assert.equal(second.caption, 'Odkiaľ príde voda?\n\n' + tags)
   assert.notEqual(first.dir, second.dir)
   assert.equal(source('a', root).history.length, 2)
   assert.equal(source('a', root).images[0].image, 'shots/b.png')
-  assert.equal(readFileSync(join(first.dir, 'caption.txt'), 'utf8'), 'Vlaky za polovicu.')
+  assert.equal(readFileSync(join(first.dir, 'caption.txt'), 'utf8'), expected)
 })
