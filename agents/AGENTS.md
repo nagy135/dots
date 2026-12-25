@@ -5,9 +5,9 @@
 
 ## Ardia browser
 
-When Viktor asks you to do something in Ardia or says “my browser”, use the installed Ardia CLI to control his running browser. Use `ardia tabs` to find tabs and `ardia browse` to interact with pages. If `ardia` is missing from `PATH`, run `"$HOME/.local/bin/ardia" browse --help` and use that executable directly.
+When Viktor asks you to do something in Ardia or says “my browser”, always try the installed Ardia CLI first. Use `ardia tabs` to find tabs and `ardia browse` to interact with pages. If `ardia` is missing from `PATH`, run `"$HOME/.local/bin/ardia" browse --help` and use that executable directly.
 
-Do not use Computer Use, including `ardia computer`, for these requests unless Viktor explicitly asks for it. If the CLI cannot complete the task, report the blocker instead of switching to desktop automation.
+If the CLI cannot perform a step, briefly tell Viktor what it cannot do, then use Computer Use (including `ardia computer`) for that step without asking for permission to switch. Use the CLI for every step it can handle.
 
 ## Audio Notify Toggle
 
