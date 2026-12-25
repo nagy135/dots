@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { source, prepare, publish } from './archive.ts'
 
 test('latest verified video, unique stills, separate drafts and local history', async (t) => {
+  const title = 'Dvetisíc kilometrov'
   const root = mkdtempSync(join(tmpdir(), 'rapove-'))
   t.after(() => rmSync(root, { recursive: true }))
   assert.throws(() => source(undefined, root), /No matching/)
@@ -17,7 +18,10 @@ test('latest verified video, unique stills, separate drafts and local history', 
   ]) {
     const dir = join(root, 'videos', String(id))
     mkdirSync(join(dir, 'shots'), { recursive: true })
-    writeFileSync(join(dir, 'run.json'), JSON.stringify({ video_verified_at: date }))
+    writeFileSync(
+      join(dir, 'run.json'),
+      JSON.stringify({ video_verified_at: date, title: id === 'a' ? title : undefined }),
+    )
     writeFileSync(join(dir, 'video.mp4'), 'fixture')
     writeFileSync(join(dir, 'description.txt'), 'Doprava a dotácie.')
     writeFileSync(
@@ -43,7 +47,40 @@ test('latest verified video, unique stills, separate drafts and local history', 
   const make = (cap: string) => prepare('a', 'shots/a.png', cap, root)
   assert.throws(() => make('Doprava a dotácie!'))
   assert.throws(() => prepare('a', '../bad.png', 'Druhý', root))
+  assert.throws(() => prepare('z', 'shots/a.png', 'Text', root), /Missing video title/)
+  writeFileSync(join(root, 'videos/z/lyrics.txt'), '# Žltý vlak\n[Verse 1]')
+  assert.equal(source('z', root).title, 'Žltý vlak')
   const first = make('Vlaky za polovicu.')
+  assert.equal(first.title, title)
+  // Locate the white lettering on the solid blue fixture.
+  const pixels = execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-i',
+    join(first.dir, 'image.jpg'),
+    '-pix_fmt',
+    'gray',
+    '-f',
+    'rawvideo',
+    '-',
+  ])
+  let left = 1080,
+    right = 0,
+    top = 608,
+    bottom = 0
+  pixels.forEach((value, i) => {
+    if (value < 220) return
+    const x = i % 1080,
+      y = Math.floor(i / 1080)
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, y)
+    bottom = Math.max(bottom, y)
+  })
+  assert.ok(right - left > 500 && left > 40 && right < 1040)
+  assert.ok(bottom - top > 70 && top > 40 && bottom < 568)
+  assert.ok(Math.abs((left + right) / 2 - 540) < 20)
+  assert.ok(Math.abs((top + bottom) / 2 - 304) < 30)
   assert.throws(() => make('VLAKY za polovicu!'))
   const history = join(first.dir, 'history.json')
   let count = 0

@@ -68,7 +68,34 @@ export function source(video?: string, base = root) {
     .sort((a, b) => a.uses - b.uses)
   const description = read(join(path, 'description.txt'))
   if (!description) throw Error('Empty video description')
-  return { id, path, description, images, history }
+  const saved = record(join(path, 'run.json')).title
+  const lyrics = join(path, 'lyrics.txt')
+  const heading = existsSync(lyrics) ? read(lyrics).match(/^#\s+(.+)/)?.[1] : ''
+  const title = (typeof saved === 'string' && saved.trim()) || heading?.trim()
+  return { id, path, title, description, images, history }
+}
+
+// Use the same font and subtitle renderer as the lyric videos. ASS alignment 5
+// centers the entire block, including titles that wrap onto multiple lines.
+function titleOverlay(title: string) {
+  const longest = Math.max(...title.split(/\s+/).map((word) => word.length))
+  const size = Math.floor(Math.min(146, 1480 / longest, 710 / Math.sqrt(title.length)))
+  if (size < 48 || /[{}\\\r\n]/.test(title)) throw Error('Check the title before rendering')
+  return `[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 608
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Title,Avenir Next Condensed,${size},&H00FFFFFF,&H00FFFFFF,&H001F140B,&H65000000,-1,0,0,0,100,100,0,0,1,6,4,5,64,64,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:01.00,Title,,0,0,0,,${title}
+`
 }
 
 function canonical(s: string) {
@@ -90,6 +117,8 @@ export function prepare(video: string, image: string, caption: string, base = ro
     )
   )
     throw Error('Write a fresh, distinct caption of up to 2200 characters')
+  if (!src.title) throw Error('Missing video title in run.json and lyrics.txt')
+  const overlay = titleOverlay(src.title)
   const now = new Date().toISOString()
   const dir = join(
     base,
@@ -99,21 +128,26 @@ export function prepare(video: string, image: string, caption: string, base = ro
   )
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const jpg = join(dir, 'image.jpg')
-  execFileSync('ffmpeg', [
-    '-v',
-    'error',
-    '-nostdin',
-    '-n',
-    '-i',
-    join(src.path, image),
-    '-vf',
-    'scale=1080:-2:flags=lanczos',
-    '-q:v',
-    '2',
-    '-frames:v',
-    '1',
-    jpg,
-  ])
+  writeFileSync(join(dir, 'title.ass'), overlay)
+  execFileSync(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-nostdin',
+      '-n',
+      '-i',
+      join(src.path, image),
+      '-vf',
+      'scale=1080:-2:flags=lanczos,ass=title.ass:fontsdir=/System/Library/Fonts',
+      '-q:v',
+      '2',
+      '-frames:v',
+      '1',
+      jpg,
+    ],
+    { cwd: dir },
+  )
   writeFileSync(join(dir, 'caption.txt'), caption)
   const file = join(dir, 'post.json')
   save(file, {
@@ -123,7 +157,15 @@ export function prepare(video: string, image: string, caption: string, base = ro
     sha256: hash('sha256', readFileSync(jpg)),
   })
   const fingerprint = hash('sha256', JSON.stringify(draft(file)))
-  const data = { video: src.id, image, caption, created_at: now, status: 'draft', fingerprint }
+  const data = {
+    video: src.id,
+    title: src.title,
+    image,
+    caption,
+    created_at: now,
+    status: 'draft',
+    fingerprint,
+  }
   save(join(dir, 'history.json'), data)
   return { dir, ...data }
 }
