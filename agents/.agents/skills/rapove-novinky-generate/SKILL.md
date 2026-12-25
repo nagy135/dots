@@ -73,3 +73,5 @@ Send the sound description to Suno. Use original lyrics, melodies, and voices. S
 ## Deploy
 
 After delivering the verified video in chat, follow [YouTube upload](references/production.md#youtube-upload) to publish it publicly on **Rapové Novinky** (channel ID `UCMRc1toI89knx7W_7IXU_Tg`). Return the watch URL once YouTube confirms the channel, processing and public visibility. If publication fails, preserve the MP4 and any assigned video ID for recovery.
+
+After verification, save the episode’s `youtube` object in run.json for Reel captions. Include the confirmed `id`, short `url` (`https://youtu.be/<video-id>`), `channel_id`, `visibility` (`public`), `upload_status` (`processed`) and ISO 8601 `checked_at` timestamp. Preserve `video_verified_at`.

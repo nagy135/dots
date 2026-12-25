@@ -21,7 +21,9 @@ Make exactly one Reel per run, in order — verse 1, first chorus, verse 2.
 
 ## Prepare and review
 
-Write the caption body without hashtags. The draft command automatically adds one blank line followed by `#slovensko #rap #humor #politika #spravy` as the final line of every Reel caption. Show the complete returned caption, including that line, for approval.
+Write the caption body without YouTube links or hashtags. The draft command adds the selected episode’s full video link as `https://youtu.be/<video-id>` on its own line, with one blank line above and below it. The final line is `#slovensko #rap #humor #politika #spravy`. Show the complete returned caption for approval.
+
+Use the verified public YouTube upload from this episode’s run.json. If it is missing, inconsistent or changes after review, stop and report the problem. Never borrow another episode’s link or upload a video to fill the gap.
 
 1. Read the selected lines and topics, description, sources.md and earlier captions in `posts` and `history`. Write a concise, fresh Slovak caption about this excerpt. Choose a different lead and wording from the photo post and other Reels. Preserve attribution and context. Avoid copying verses, unsupported claims and unverified links.
 2. Run `printf '%s' "$caption" | node "$tool" draft "$episode" "$part"` with the exact episode and part from `next`. Use the finished 30 fps video.mp4 and its matching lyrics.ass as the source. Keep every original picture cut and the audio in sync. Only reformat the landscape lyric band for vertical viewing, preserving both lines and their highlights. Leave the pacing to the generator. The renderer saves reel.mp4, lyrics.ass, caption.txt and reel.json under `~/Documents/rapove-novinky/reels/<episode>/<part>/`. Keep the returned directory and fingerprint. If another thread won the same slot, report the existing draft and stop.

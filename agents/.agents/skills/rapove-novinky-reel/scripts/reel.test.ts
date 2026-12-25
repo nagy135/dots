@@ -21,7 +21,16 @@ test('three sections per verified video across invocations, independent of photo
     join(posts, 'history.json'),
     JSON.stringify({ caption: prior, status: 'published' }),
   )
-  put('run.json', JSON.stringify({ video_verified_at: '2026-12-25T13:00:00Z' }))
+  const upload = {
+    id: 'TEST_a-b123',
+    url: 'https://youtu.be/TEST_a-b123',
+    channel_id: 'UCMRc1toI89knx7W_7IXU_Tg',
+    visibility: 'public',
+    upload_status: 'processed',
+  }
+  const setUpload = (youtube?: typeof upload) =>
+    put('run.json', JSON.stringify({ video_verified_at: '2026-12-25T13:00:00Z', youtube }))
+  setUpload()
   put('description.txt', 'Example episode')
   const rows = ['start_s\twords\ttopic\timage', '0\tintro\tintro\tshots/b.png']
   const cues = []
@@ -90,11 +99,26 @@ test('three sections per verified video across invocations, independent of photo
   // Prove the editor reads the finished video even when the stills and song change.
   rmSync(join(dir, 'song.mp3'))
   put('shots/a.png', 'changed')
+  const tryDraft = () => prepare(id, 'verse-1', 'Test', root)
+  assert.throws(tryDraft, /verified public YouTube/)
+  for (const change of [
+    { visibility: 'private' },
+    { upload_status: 'uploaded' },
+    { channel_id: 'other' },
+    { id: 'bad id' },
+    { url: 'https://youtu.be/WRONG_video' },
+  ]) {
+    setUpload({ ...upload, ...change })
+    assert.throws(tryDraft, /YouTube/)
+  }
+  setUpload(upload)
+  assert.throws(() => prepare(id, 'verse-1', 'Test https://youtu.be/WRONG_video', root), /YouTube/)
   assert.throws(() => prepare(id, 'verse-1', prior, root), /fresh/)
   const tags = '#slovensko #rap #humor #politika #spravy'
+  const ending = '\n\n' + upload.url + '\n\n' + tags
   assert.throws(() => prepare(id, 'verse-1', tags, root), /fresh/)
   assert.throws(() => prepare(id, 'verse-1', 'Text #extra', root), /without hashtags/)
-  assert.throws(() => prepare(id, 'verse-1', 'x'.repeat(2200 - tags.length - 1), root), /fresh/)
+  assert.throws(() => prepare(id, 'verse-1', 'x'.repeat(2201 - ending.length), root), /fresh/)
   const drafts = []
   for (const [i, part] of ['verse-1', 'chorus', 'verse-2'].entries()) {
     const selection = next(root)
@@ -104,9 +128,9 @@ test('three sections per verified video across invocations, independent of photo
     assert.equal(selection.plan.end, 6 + i * 4)
     assert.equal(selection.plan.cuts[0].image, 'shots/a.png')
     const body = 'Test ' + part
-    const input = i === 1 ? body + '\n' + tags : body + '\n\n\n'
+    const input = body + ['\n\n\n', '\n' + tags, ending][i]
     const result = prepare(id, part, input, root)
-    const expected = body + '\n\n' + tags
+    const expected = body + ending
     assert.equal(result.caption, expected)
     assert.equal(readFileSync(join(result.dir, 'caption.txt'), 'utf8'), expected)
     assert.equal(next(root).history[i].caption, expected)
@@ -188,6 +212,10 @@ test('three sections per verified video across invocations, independent of photo
     })
   const send = (fp: string) => publish(first.dir, fp, root, mock)
   await assert.rejects(send('unreviewed'))
+  setUpload({ ...upload, id: 'OTHER_video', url: 'https://youtu.be/OTHER_video' })
+  await assert.rejects(send(first.fingerprint), /current YouTube link/)
+  assert.equal(submissions, 0)
+  setUpload(upload)
   await send(first.fingerprint)
   await assert.rejects(send(first.fingerprint))
   assert.equal(submissions, 1)
@@ -216,4 +244,12 @@ test('three sections per verified video across invocations, independent of photo
   assert.equal(fresh.part, 'verse-1')
   assert.equal(fresh.episode, 'second')
   assert.equal(fresh.history.length, 0)
+  assert.throws(() => prepare('second', 'verse-1', 'Other episode', root), /verified public YouTube/)
+  const youtube = { ...upload, id: 'OTHER_video', url: 'https://www.youtube.com/watch?v=OTHER_video' }
+  writeFileSync(
+    join(newer, 'run.json'),
+    JSON.stringify({ video_verified_at: '2026-12-26T14:00:00Z', youtube }),
+  )
+  const other = prepare('second', 'verse-1', 'Other episode', root)
+  assert.equal(other.caption, 'Other episode\n\nhttps://youtu.be/OTHER_video\n\n' + tags)
 })

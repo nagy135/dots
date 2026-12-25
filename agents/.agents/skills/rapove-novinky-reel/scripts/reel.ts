@@ -18,6 +18,26 @@ const root = join(homedir(), 'Documents', 'rapove-novinky')
 const order = ['verse-1', 'chorus', 'verse-2']
 const hashtags = '#slovensko #rap #humor #politika #spravy'
 const read = (file: string) => readFileSync(file, 'utf8')
+
+function episodeLink(path: string) {
+  const { youtube } = JSON.parse(read(join(path, 'run.json')))
+  if (
+    typeof youtube?.id !== 'string' ||
+    !/^[\w-]{11}$/.test(youtube.id) ||
+    youtube.channel_id !== 'UCMRc1toI89knx7W_7IXU_Tg' ||
+    youtube.visibility !== 'public' ||
+    youtube.upload_status !== 'processed'
+  )
+    throw Error('Missing verified public YouTube episode in ' + path + '/run.json')
+  const link = 'https://youtu.be/' + youtube.id
+  const watch = 'https://www.youtube.com/watch?v=' + youtube.id
+  if (youtube.url && youtube.url !== link && youtube.url !== watch)
+    throw Error('YouTube URL does not match the episode ID in ' + path + '/run.json')
+  return link
+}
+
+const footer = (link: string) => `\n\n${link}\n\n${hashtags}`
+
 const canonical = (s: string) =>
   s
     .toLowerCase()
@@ -74,11 +94,14 @@ export function prepare(episode: string, part: string, caption: string, base = r
   if (src.exhausted || src.episode !== episode || src.part !== part)
     throw Error('Selection changed or exhausted. Run next again.')
   const previous = [src.description, ...src.posts, ...src.history.map((h) => h.caption)]
+  const link = episodeLink(src.path)
   let body = caption.trim()
   if (body.endsWith(hashtags)) body = body.slice(0, -hashtags.length).trimEnd()
+  if (body.endsWith(link)) body = body.slice(0, -link.length).trimEnd()
+  if (/\byoutu(?:\.be|be\.com)\//i.test(body)) throw Error('Write the caption without YouTube links')
   if (/#[_\p{L}\p{N}]/u.test(body)) throw Error('Write the caption without hashtags')
   const plain = canonical(body)
-  caption = `${body}\n\n${hashtags}`
+  caption = body + footer(link)
   if (!plain || caption.length > 2200 || previous.some((c) => canonical(c).includes(plain)))
     throw Error('Write a fresh caption for this section')
   const folder = join(base, 'reels', src.episode)
@@ -133,6 +156,9 @@ export async function publish(
     post.caption !== read(join(dir, 'caption.txt'))
   )
     throw Error('Expected the unchanged, approved Reel draft')
+  const link = episodeLink(join(base, 'videos', data.episode))
+  if (!post.caption.endsWith(footer(link)))
+    throw Error('Review the Reel again with the current YouTube link before publishing')
   const api = connect()
   const lock = join(dir, '.publishing')
   writeFileSync(lock, fingerprint, { flag: 'wx', mode: 0o600 })
