@@ -15,21 +15,28 @@ export function draft(file: string) {
   const post = JSON.parse(readFileSync(file, 'utf8'))
   if (post.username !== username || typeof post.caption !== 'string')
     throw Error('Wrong account or missing caption')
-  const bytes = readFileSync(resolve(dirname(file), post.image))
-  if (hash('sha256', bytes) !== post.sha256 || bytes.readUInt16BE() !== 0xffd8)
-    throw Error('JPEG does not match the reviewed draft')
-  return { username, caption: post.caption as string, sha256: post.sha256 as string }
+  const reel = post.video !== undefined
+  if (reel === (post.image !== undefined)) throw Error('Expected one image or video')
+  const bytes = readFileSync(resolve(dirname(file), reel ? post.video : post.image))
+  const valid = reel ? bytes.toString('ascii', 4, 8) === 'ftyp' : bytes.readUInt16BE() === 0xffd8
+  if (!valid || hash('sha256', bytes) !== post.sha256)
+    throw Error('Media does not match the reviewed draft')
+  if (reel && bytes.length > 200_000_000) throw Error('Video exceeds the relay limit')
+  // Preserve fingerprints of existing JPEG drafts.
+  return { username, caption: post.caption as string, sha256: post.sha256 as string,
+    ...(reel ? {media_type:'REELS', share_to_feed:'false'} : {}) }
 }
 
 async function relay(file: string, sha256: string, request: typeof fetch) {
   const post = JSON.parse(readFileSync(file, 'utf8'))
-  const bytes = readFileSync(resolve(dirname(file), post.image))
+  const media = post.video ?? post.image
+  const bytes = readFileSync(resolve(dirname(file), media))
   if (hash('sha256', bytes) !== sha256) throw Error('Draft changed')
   const form = new FormData()
-  form.append('file', new Blob([bytes], {type:'image/jpeg'}), basename(post.image))
+  form.append('file', new Blob([bytes], {type:post.video ? 'video/mp4' : 'image/jpeg'}), basename(media))
   form.append('expires_in', '3600')
   const response = await request('https://nixpi.tail6650cb.ts.net:8445/upload', {
-    method:'POST', body:form, redirect:'error', signal:AbortSignal.timeout(60000)
+    method:'POST', body:form, redirect:'error', signal:AbortSignal.timeout(120000)
   })
   if (response.status !== 201) throw Error('Relay upload failed: HTTP ' + response.status)
   const data = await response.json()
@@ -63,20 +70,26 @@ export function client(token: string, version: string, request = fetch) {
     if (me.username !== username || me.id !== accountId) throw Error('Token belongs to a different account')
     return id(me.id)
   }
-  async function publish(file: string, imageUrl: string, approval: string) {
+  async function publish(file: string, mediaUrl: string, approval: string) {
     const post = draft(file)
     const fingerprint = hash('sha256', JSON.stringify(post))
-    if (approval !== fingerprint) throw Error('Review the exact account, caption and photo first')
+    if (approval !== fingerprint) throw Error('Review the exact account, caption and media first')
     const receipt = resolve(dirname(file), fingerprint + '.receipt.json')
     if (existsSync(receipt)) throw Error('Receipt already exists. Verify before retrying.')
     const user = await check()
-    const url = new URL(imageUrl === 'relay' ? await relay(file, post.sha256, request) : imageUrl)
-    if (url.protocol !== 'https:' || url.username || url.password) throw Error('Use an HTTPS image URL')
-    const hosted = await request(url, {redirect:'error', signal:AbortSignal.timeout(20000)})
+    const url = new URL(mediaUrl === 'relay' ? await relay(file, post.sha256, request) : mediaUrl)
+    if (url.protocol !== 'https:' || url.username || url.password) throw Error('Use an HTTPS media URL')
+    const hosted = await request(url, {redirect:'error', signal:AbortSignal.timeout(120000)})
     if (!hosted.ok || hash('sha256', new Uint8Array(await hosted.arrayBuffer())) !== post.sha256)
-      throw Error('Hosted image differs from the draft')
-    const container = id((await graph(user + '/media', {image_url:url.href,caption:post.caption})).id)
-    for (let attempt = 0; attempt < 12; attempt++) {
+      throw Error('Hosted media differs from the draft')
+    const fields: Record<string, string> = {caption:post.caption}
+    if (post.media_type) {
+      fields.media_type = post.media_type
+      fields.video_url = url.href
+      fields.share_to_feed = post.share_to_feed!
+    } else fields.image_url = url.href
+    const container = id((await graph(user + '/media', fields)).id)
+    for (let attempt = 0; attempt < (post.media_type ? 60 : 12); attempt++) {
       const status = (await graph(container + '?fields=status_code')).status_code
       if (status === 'FINISHED') {
         if (await check() !== user) throw Error('Account changed')
