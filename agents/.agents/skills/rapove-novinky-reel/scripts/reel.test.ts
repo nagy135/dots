@@ -126,10 +126,16 @@ test('three sections per verified video across invocations, independent of photo
     ])
   assert.ok(sample('0.5', '16:16:500:600')[2] > 220)
   assert.ok(sample('2.5', '16:16:500:600')[0] > 220)
-  // Bright glyphs over the dark background must actually change with the sung line.
-  const line = (time: string) => sample(time, '180:160:410:965')
-  assert.ok(line('0.5').some((x) => x > 220))
-  assert.notDeepEqual(line('0.5'), line('2.5'))
+  // Portrait composition of the reviewed Reel. Check the fade and both highlights.
+  const peak = (time: string, y: number) =>
+    Math.max(...sample(time, '120:80:440:' + (y - 40)))
+  assert.ok(peak('0', 1045) < 100)
+  assert.ok(peak('0.5', 1045) > 220)
+  assert.ok(peak('0.5', 1240) < 180)
+  assert.ok(peak('2.5', 1045) < 180)
+  assert.ok(peak('2.5', 1240) > 220)
+  assert.ok(sample('0.5', '16:2:500:414')[2] > 220)
+  assert.ok(sample('0.5', '16:2:500:412')[2] < 100)
   let submissions = 0
   const mock = () =>
     client('mock', 'v1.0', async (input, init) => {

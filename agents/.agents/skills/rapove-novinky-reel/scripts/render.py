@@ -70,8 +70,8 @@ WrapStyle: 0
 ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Dim,Avenir Next Condensed,70,&H85FFFFFF,&H85FFFFFF,&H85261910,&H00000000,-1,0,0,0,100,100,0,0,1,2,0,5,72,148,0,1
 Style: Active,Avenir Next Condensed,70,&H00FFFFFF,&H00FFFFFF,&H00261910,&H00000000,-1,0,0,0,100,100,0,0,1,2,0,5,72,148,0,1
+Style: Dim,Avenir Next Condensed,70,&H85FFFFFF,&H85FFFFFF,&H85261910,&H00000000,-1,0,0,0,100,100,0,0,1,2,0,5,72,148,0,1
 Style: Label,Avenir Next Condensed,43,&H0046CBFF,&H0046CBFF,&H00261910,&H00000000,-1,0,0,0,100,100,4,0,1,1,0,5,72,148,0,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -85,18 +85,22 @@ def stamp(seconds):
 
 def overlay(section):
     duration = section["end"] - section["start"]
-    events = [HEADER, f'Dialogue: 0,0:00:00.00,{stamp(duration)},Label,,0,0,0,,'
-              r'{\pos(500,315)}RAPOVÉ NOVINKY   /   ' + section["label"]]
+    events = [HEADER.rstrip(), f'Dialogue: 0,0:00:00.00,{stamp(duration)},Label,,0,0,0,,'
+              r'{\pos(500,340)\fad(150,0)}RAPOVÉ NOVINKY   /   ' + section["label"]]
     lines = section["lines"]
-    for i, cue in enumerate(lines):
-        start = cue["start"] - section["start"]
-        end = cue["end"] - section["start"]
-        for row, y in enumerate((1045, 1260)):
-            style = "Active" if row == i % 2 else "Dim"
-            text = re.sub(r"[{}\\]", "", lines[i - i % 2 + row]["text"])
-            size = min(70, round(70 * (48 / max(48, len(text))) ** 0.5))
-            events.append(f'Dialogue: 0,{stamp(start)},{stamp(end)},{style},,0,0,0,,'
-                          rf'{{\pos(500,{y})\fs{size}}}' + text)
+    # Fade in both rows once per couplet. Only the highlight changes on line two.
+    for i in range(0, len(lines), 2):
+        pair = lines[i:i+2]
+        for row, y in enumerate((1045, 1240)):
+            text = re.sub(r"[{}\\]", "", pair[row]["text"])
+            size = rf"\fs{round(70 * (56 / len(text)) ** 0.5)}" if len(text) > 56 else ""
+            for active, cue in enumerate(pair):
+                start = cue["start"] - section["start"]
+                end = cue["end"] - section["start"]
+                style = "Active" if row == active else "Dim"
+                fade = r"\fad(150,0)" if active == 0 else ""
+                events.append(f'Dialogue: 0,{stamp(start)},{stamp(end)},{style},,0,0,0,,'
+                              rf'{{\pos(500,{y}){size}{fade}}}' + text)
     return "\n".join(events) + "\n"
 
 
@@ -110,7 +114,7 @@ def render(src, section):
         "[0:v]crop=iw:trunc(ih*806/1080/2)*2:0:0,scale=1080:454,setsar=1,split[art][base];"
         "[base]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,"
         "gblur=sigma=22,scale=1080:1920,drawbox=c=0x081323@0.76:t=fill[bg];"
-        "[bg][art]overlay=0:412,subtitles=lyrics.ass:fontsdir=/System/Library/Fonts,"
+        "[bg][art]overlay=0:414,subtitles=lyrics.ass:fontsdir=/System/Library/Fonts,"
         "format=yuv420p[v]"
     )
     subprocess.run([
