@@ -3,6 +3,12 @@
 - Never post anything to YouTrack: no comments, issue updates, field/state changes, or new issues. Draft the text in chat and let Viktor post it, even when asked to "comment there".
 - Posting on GitLab merge requests (e.g. replies and resolved threads via pr-turn/mr-turn) is allowed.
 
+## Ardia browser
+
+When Viktor asks you to do something in Ardia or says “my browser”, use the installed Ardia CLI to control his running browser. Use `ardia tabs` to find tabs and `ardia browse` to interact with pages. If `ardia` is missing from `PATH`, run `"$HOME/.local/bin/ardia" browse --help` and use that executable directly.
+
+Do not use Computer Use, including `ardia computer`, for these requests unless Viktor explicitly asks for it. If the CLI cannot complete the task, report the blocker instead of switching to desktop automation.
+
 ## Audio Notify Toggle
 
 Delegates and background workers must never speak or set audio preferences. Report results to the parent. In user-facing threads, silently run `python3 "$HOME/.agents/skills/audio-notify-toggle/scripts/notify.py" check` at turn start and before replying. On nixpi without Python on PATH, use `nix-shell -p python3 --run` with that command.
