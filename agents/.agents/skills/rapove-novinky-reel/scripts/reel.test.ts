@@ -23,22 +23,17 @@ test('three sections per verified video across invocations, independent of photo
   )
   put('run.json', JSON.stringify({ video_verified_at: '2026-12-25T13:00:00Z' }))
   put('description.txt', 'Example episode')
-  put('video.mp4', 'verified')
-  put(
-    'sections.tsv',
-    'start_s\twords\ttopic\timage\n0\tx\tone\tshots/a.png\n3\ty\ttwo\tshots/b.png',
-  )
-  put(
-    'lyrics.txt',
-    '[Intro]\nTag\n[Verse 1]\nA\nB\n[Chorus]\nC\nD\n[Verse 2]\nE\nF\n[Chorus]\nC\nD\n[Verse 3]\nG\nH',
-  )
-  const words = ['Tag', 'A', 'B', 'C', 'D', 'E', 'F', 'C', 'D', 'G', 'H', 'Tag'].map((word, i) => ({
-    word: word + '\n',
-    start_s: i * 2,
-    end_s: i * 2 + 1.9,
-  }))
-  put('check/alignment.json', JSON.stringify({ words: [] }))
-  put('check/alignment-overlay.json', JSON.stringify({ words }))
+  const rows = ['start_s\twords\ttopic\timage', '0\tintro\tintro\tshots/b.png']
+  const cues = []
+  for (const [i, label] of ['1. SLOHA', 'REFRÉN', '2. SLOHA'].entries()) {
+    const time = (offset: number) => '0:00:' + String(2 + i * 4 + offset).padStart(2, '0') + '.00'
+    cues.push(`Dialogue: 0,${time(0)},${time(4)},Label,,0,0,0,,${label}`)
+    for (const [j, name] of ['a', 'b'].entries()) {
+      rows.push(`${2 + i * 4 + j * 2}\tword\tone story\tshots/${name}.png`)
+      cues.push(`Dialogue: 0,${time(j * 2)},${time(j * 2 + 2)},Active,,0,0,0,,${name}`)
+    }
+  }
+  put('lyrics.ass', cues.join('\n'))
   const media = (...args: string[]) =>
     execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', ...args], { cwd: dir })
   media('-i', 'anullsrc=r=48000:cl=stereo', '-t', '16', 'song.mp3')
@@ -50,6 +45,51 @@ test('three sections per verified video across invocations, independent of photo
       '1',
       color === 'blue' ? 'shots/a.png' : 'shots/b.png',
     )
+  const concat = () =>
+    execFileSync(
+      'python3',
+      [
+        '-IB',
+        join(import.meta.dirname, '../../rapove-novinky-generate/scripts/shot_list.py'),
+        dir,
+        '14',
+      ],
+      { stdio: 'pipe' },
+    )
+  put('sections.tsv', rows.slice(0, -1).join('\n'))
+  assert.throws(concat, /Missing image changes/)
+  put('sections.tsv', rows.join('\n').replace('shots/a.png', 'shots/b.png'))
+  assert.throws(concat, /different image/)
+  put('sections.tsv', rows.join('\n'))
+  concat()
+  execFileSync(
+    'ffmpeg',
+    [
+      '-v',
+      'error',
+      '-f',
+      'concat',
+      '-safe',
+      '0',
+      '-i',
+      'sections.ffconcat',
+      '-i',
+      'song.mp3',
+      '-vf',
+      'fps=30,format=yuv420p',
+      '-t',
+      '14',
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      'video.mp4',
+    ],
+    { cwd: dir },
+  )
+  // Prove the editor reads the finished video even when the stills and song change.
+  rmSync(join(dir, 'song.mp3'))
+  put('shots/a.png', 'changed')
   assert.throws(() => prepare(id, 'verse-1', prior, root), /fresh/)
   const drafts = []
   for (const [i, part] of ['verse-1', 'chorus', 'verse-2'].entries()) {
@@ -58,7 +98,7 @@ test('three sections per verified video across invocations, independent of photo
     assert.equal(selection.part, part)
     assert.equal(selection.plan.start, 2 + i * 4)
     assert.equal(selection.plan.end, 6 + i * 4)
-    assert.equal(selection.plan.cuts[0].image, i === 0 ? 'shots/a.png' : 'shots/b.png')
+    assert.equal(selection.plan.cuts[0].image, 'shots/a.png')
     drafts.push(prepare(id, part, 'Test ' + part, root))
     assert.throws(() => prepare(id, part, 'repeated', root), /changed or exhausted/)
   }
@@ -85,9 +125,9 @@ test('three sections per verified video across invocations, independent of photo
       '-',
     ])
   assert.ok(sample('0.5', '16:16:500:600')[2] > 220)
-  assert.ok(sample('1.5', '16:16:500:600')[0] > 220)
+  assert.ok(sample('2.5', '16:16:500:600')[0] > 220)
   // Bright glyphs over the dark background must actually change with the sung line.
-  const line = (time: string) => sample(time, '180:160:410:1154')
+  const line = (time: string) => sample(time, '180:160:410:965')
   assert.ok(line('0.5').some((x) => x > 220))
   assert.notDeepEqual(line('0.5'), line('2.5'))
   let submissions = 0

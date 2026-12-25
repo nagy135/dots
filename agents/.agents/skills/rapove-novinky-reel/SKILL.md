@@ -1,6 +1,6 @@
 ---
 name: rapove-novinky-reel
-description: Make the next short vertical Instagram Reel for @rapove_novinky from the latest completed Rapové Novinky video. Reuse its audio, artwork and timed Slovak lyrics. Track verse 1, chorus and verse 2 across threads and publish only after approval.
+description: Make the next short vertical Instagram Reel for @rapove_novinky from the latest completed Rapové Novinky video. Cut directly from the verified MP4 with its original sound, image changes and timed Slovak lyrics. Track verse 1, chorus and verse 2 across threads and publish only after approval.
 ---
 
 # Rapové novinky Reels
@@ -20,7 +20,7 @@ Make exactly one Reel per run, in order — verse 1, first chorus, verse 2.
 ## Prepare and review
 
 1. Read the selected lines and topics, description, sources.md and earlier captions in `posts` and `history`. Write a concise, fresh Slovak caption about this excerpt. Choose a different lead and wording from the photo post and other Reels. Preserve attribution and context. Avoid copying verses, unsupported claims and unverified links.
-2. Run `printf '%s' "$caption" | node "$tool" draft "$episode" "$part"` with the exact episode and part from `next`. The renderer cuts the original song at vocal entries, carries over the current illustration, retimes topic changes and burns in the active lyric line. It saves reel.mp4, lyrics.ass, shots.ffconcat, caption.txt and reel.json under `~/Documents/rapove-novinky/reels/<episode>/<part>/`. Keep the returned directory and fingerprint. If another thread won the same slot, report the existing draft and stop.
+2. Run `printf '%s' "$caption" | node "$tool" draft "$episode" "$part"` with the exact episode and part from `next`. Use the finished 30 fps video.mp4 and its matching lyrics.ass as the source. Keep every original picture cut and the audio in sync. Only reformat the landscape lyric band for vertical viewing, preserving both lines and their highlights. Leave the pacing to the generator. The renderer saves reel.mp4, lyrics.ass, caption.txt and reel.json under `~/Documents/rapove-novinky/reels/<episode>/<part>/`. Keep the returned directory and fingerprint. If another thread won the same slot, report the existing draft and stop.
 3. Check the first and last words, topic cuts and longest lines against the plan. Inspect sample frames for readable Slovak diacritics, wrapping and safe margins. Keep review samples in a temporary directory. If anything needs correction, keep that part reserved and explain the issue. Never silently advance to another section.
 4. Show the playable local MP4, exact caption and destination @rapove_novinky. For a draft-only request, stop. Otherwise read the sibling Instagram skill and explain that the Reel will be public, with no separate feed share requested. Only the MP4 transfer link expires after one hour. Anyone with that link can fetch the file during that hour. Wait for Viktor's explicit approval of this exact Reel before any upload.
 
