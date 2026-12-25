@@ -16,6 +16,7 @@ import { source } from '../../rapove-novinky-post/scripts/archive.ts'
 
 const root = join(homedir(), 'Documents', 'rapove-novinky')
 const order = ['verse-1', 'chorus', 'verse-2']
+const hashtags = '#slovensko #rap #humor #politika #spravy'
 const read = (file: string) => readFileSync(file, 'utf8')
 const canonical = (s: string) =>
   s
@@ -73,8 +74,11 @@ export function prepare(episode: string, part: string, caption: string, base = r
   if (src.exhausted || src.episode !== episode || src.part !== part)
     throw Error('Selection changed or exhausted. Run next again.')
   const previous = [src.description, ...src.posts, ...src.history.map((h) => h.caption)]
-  caption = caption.trim()
-  const plain = canonical(caption)
+  let body = caption.trim()
+  if (body.endsWith(hashtags)) body = body.slice(0, -hashtags.length).trimEnd()
+  if (/#[_\p{L}\p{N}]/u.test(body)) throw Error('Write the caption without hashtags')
+  const plain = canonical(body)
+  caption = `${body}\n\n${hashtags}`
   if (!plain || caption.length > 2200 || previous.some((c) => canonical(c).includes(plain)))
     throw Error('Write a fresh caption for this section')
   const folder = join(base, 'reels', src.episode)

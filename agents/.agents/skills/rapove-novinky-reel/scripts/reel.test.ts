@@ -91,6 +91,10 @@ test('three sections per verified video across invocations, independent of photo
   rmSync(join(dir, 'song.mp3'))
   put('shots/a.png', 'changed')
   assert.throws(() => prepare(id, 'verse-1', prior, root), /fresh/)
+  const tags = '#slovensko #rap #humor #politika #spravy'
+  assert.throws(() => prepare(id, 'verse-1', tags, root), /fresh/)
+  assert.throws(() => prepare(id, 'verse-1', 'Text #extra', root), /without hashtags/)
+  assert.throws(() => prepare(id, 'verse-1', 'x'.repeat(2200 - tags.length - 1), root), /fresh/)
   const drafts = []
   for (const [i, part] of ['verse-1', 'chorus', 'verse-2'].entries()) {
     const selection = next(root)
@@ -99,7 +103,14 @@ test('three sections per verified video across invocations, independent of photo
     assert.equal(selection.plan.start, 2 + i * 4)
     assert.equal(selection.plan.end, 6 + i * 4)
     assert.equal(selection.plan.cuts[0].image, 'shots/a.png')
-    drafts.push(prepare(id, part, 'Test ' + part, root))
+    const body = 'Test ' + part
+    const input = i === 1 ? body + '\n' + tags : body + '\n\n\n'
+    const result = prepare(id, part, input, root)
+    const expected = body + '\n\n' + tags
+    assert.equal(result.caption, expected)
+    assert.equal(readFileSync(join(result.dir, 'caption.txt'), 'utf8'), expected)
+    assert.equal(next(root).history[i].caption, expected)
+    drafts.push(result)
     assert.throws(() => prepare(id, part, 'repeated', root), /changed or exhausted/)
   }
   assert.equal(next(root).exhausted, true)
