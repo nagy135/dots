@@ -76,14 +76,14 @@ The lyrics are part of the picture. A toggleable YouTube caption track would nee
 
 Use only in Deploy mode. Use the API uploader on Viktor’s Mac under his macOS account. The Cloud project is `rapove-novinky-uploads`. Its Desktop OAuth client uses the `youtube.upload` and `youtube.readonly` scopes. The script refreshes offline credentials from macOS Keychain (service `slovak-politics-rap.youtube`, account `UCMRc1toI89knx7W_7IXU_Tg`) and checks that `channels.list(mine=true)` returns exactly that ID. A successful `verify` reads channel identity without creating a video. Ordinary uploads require no browser or computer use.
 
-Run from the skill folder. For an upload, first write the final Slovak description below to a UTF-8 file in the run folder. Pass the original title and the absolute paths for that run. Request public visibility for all uploads. Use the returned video ID with `videos.list(part=snippet,status)`. Confirm `snippet.channelId` matches the configured channel, `status.uploadStatus` is `processed`, and `status.privacyStatus` is `public`. Return the watch URL after all three match.
+Run from the skill folder. For an upload, first write the final Slovak description below to UTF-8 youtube-description.txt in the run folder, leaving description.txt unchanged. Pass the original title and the absolute paths for that run. Request public visibility for all uploads. Use the returned video ID with `videos.list(part=snippet,status)`. Confirm `snippet.channelId` matches the configured channel, `status.uploadStatus` is `processed`, and `status.privacyStatus` is `public`. Return the watch URL after all three match.
 
 If an upload receipt says private or unlisted, check the live status of that same ID first. For an authorized Studio visibility change, open the existing video’s details, set Visibility to Public, save, then repeat the API check. The current OAuth scopes support upload and verification but cannot edit an existing video’s visibility. If the run is API-only and YouTube keeps the video private, report the video ID, actual visibility and publication blocker. Reuse the same upload on recovery.
 
 ```bash
 runner="$HOME/Library/Application Support/Rapove Novinky/venv/bin/python"
 "$runner" scripts/youtube.py verify
-"$runner" scripts/youtube.py upload "$run_dir" --title "$title" --description "$run_dir/description.txt" --visibility public
+"$runner" scripts/youtube.py upload "$run_dir" --title "$title" --description "$run_dir/youtube-description.txt" --visibility public
 ```
 
 Retry with the same run path, title, description and visibility. The uploader locks the run and stores the file digest, resumable session or completed receipt under the user-private `~/Library/Application Support/Rapove Novinky/uploads/`. After an interruption it queries that session for the accepted byte range or receipt. If Google reports an expired session after an uncertain transfer, reconcile against the channel’s uploads before starting another. Copy the returned video ID, actual visibility and status into the run record.
