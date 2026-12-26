@@ -27,7 +27,10 @@ SWITCH = 0.08    # the highlight moves this long before the second line starts
 TAIL = 0.60      # the last couplet of a section stays this long after its last word
 GAP = 2.5        # a pause this long after a line's first fragments means they were misplaced
 Y_LABEL, Y_ROW1, Y_ROW2 = 850, 915, 993
-LABELS = {"verse": "{n}. SLOHA", "chorus": "REFRÉN"}
+LABELS = {
+    "sk": {"verse": "{n}. SLOHA", "chorus": "REFRÉN"},
+    "en": {"verse": "VERSE {n}", "chorus": "CHORUS"},
+}
 
 HEADER = """[Script Info]
 ScriptType: v4.00+
@@ -53,7 +56,7 @@ def norm(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
-def written_sections(path):
+def written_sections(path, language="sk"):
     """Sections of lyrics.txt as [{'kind', 'label', 'lines'}], title line skipped."""
     sections, verses = [], 0
     for raw in open(path, encoding="utf-8"):
@@ -64,7 +67,7 @@ def written_sections(path):
             marker = line.lower()
             kind = "intro" if marker.startswith("[intro") else "chorus" if marker.startswith("[chorus") else "verse"
             verses += kind == "verse"
-            label = LABELS[kind].format(n=verses) if kind in LABELS else ""
+            label = LABELS[language].get(kind, "").format(n=verses)
             sections.append({"kind": kind, "label": label, "lines": []})
         elif not sections:
             raise SystemExit("lyrics.txt has a lyric line before the first section marker")
@@ -115,9 +118,10 @@ def main():
     parser.add_argument("--subtitle", required=True)
     parser.add_argument("--duration", type=float, required=True, help="length of the exported audio in seconds")
     parser.add_argument("--font", default="Avenir Next Condensed")
+    parser.add_argument("--language", choices=LABELS, default="sk", help="section label language")
     args = parser.parse_args()
 
-    sections = written_sections(args.lyrics)
+    sections = written_sections(args.lyrics, args.language)
     sung = aligned_lines(args.alignment)
     written = [line for section in sections for line in section["lines"]]
     if [norm(l["text"]) for l in sung] != [norm(l) for l in written]:

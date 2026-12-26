@@ -1,0 +1,1 @@
+../../rapove-novinky-generate/scripts/shot_list.py
