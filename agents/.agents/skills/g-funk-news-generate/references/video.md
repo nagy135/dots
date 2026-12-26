@@ -8,6 +8,8 @@ Wait for the selected clip to complete. Reuse its valid `song.mp3`. Otherwise us
 
 Save the complete `audio_lyrics_alignment` object with its words array as `check/alignment.json`. Check the first word of each performed line, including each hook repeat, against playback. Keep the original text and alignment. If the performance differs, make corrected overlay copies and use their paths below. Only show words actually heard. Save an English `description.txt` covering the dates and verified stories.
 
+Use a final `[Outro]` for an instrumental fade. If Suno repeats the series tag at the end, put the aligned tag below that marker in the overlay copy. The closing title card covers it. Keep sung lines in the verse or chorus they belong to.
+
 From the skill folder, generate the lower band with the current couplet and active line highlighted. On systems without Avenir Next Condensed, pass an installed condensed typeface with `--font`.
 
 ```sh

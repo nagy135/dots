@@ -12,7 +12,8 @@ ALIGNMENT.json is the saved answer of audio_lyrics_alignment for the selected
 clip (an object with `words`). LYRICS.txt is the run's lyrics.txt; its section
 markers give the structure. An `[Intro...]` section holds the spoken series
 tag: its text is checked like every other line, and the title card stays up
-over it until the first verse. The script stops if the aligned text is not the
+over it until the first verse. A final [Outro] can be instrumental or repeat
+the spoken tag under the closing title card. The script stops if the aligned text is not the
 written lyrics, line for line. It prints the vocal entry of each verse and
 chorus, which is also what sections.tsv needs.
 """
@@ -65,7 +66,11 @@ def written_sections(path, language="sk"):
             continue
         if line.startswith("["):
             marker = line.lower()
-            kind = "intro" if marker.startswith("[intro") else "chorus" if marker.startswith("[chorus") else "verse"
+            kind = "verse"
+            for name in ("intro", "chorus", "outro"):
+                if marker.startswith("[" + name):
+                    kind = name
+                    break
             verses += kind == "verse"
             label = LABELS[language].get(kind, "").format(n=verses)
             sections.append({"kind": kind, "label": label, "lines": []})
@@ -129,8 +134,17 @@ def main():
                          "time the overlay by hand or fix the lyrics file")
     if any(section["kind"] == "intro" for section in sections[1:]):
         raise SystemExit("An intro section must come first")
+    if any(section["kind"] == "outro" for section in sections[:-1]):
+        raise SystemExit("An outro section must come last")
+    if sections and sections[-1]["kind"] == "outro":
+        # The closing title starts after the last sung couplet, even if the tag returns.
+        tag = sections.pop()["lines"]
+        if tag:
+            if not sections or sections[0]["kind"] != "intro" or tag != sections[0]["lines"]:
+                raise SystemExit("Only the opening series tag can be repeated under the closing title")
+            sung = sung[:-len(tag)]
     intro_lines = len(sections[0]["lines"]) if sections and sections[0]["kind"] == "intro" else 0
-    if any(len(section["lines"]) % 2 for section in sections if section["kind"] != "intro"):
+    if any(not section["lines"] or len(section["lines"]) % 2 for section in sections if section["kind"] != "intro"):
         raise SystemExit("Every verse and chorus needs an even number of lines (couplets)")
     if len(sung) <= intro_lines:
         raise SystemExit("No verse or chorus lines to show")
