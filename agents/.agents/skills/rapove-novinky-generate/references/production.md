@@ -6,7 +6,7 @@ Use the authenticated [official Suno MCP](https://suno.com/mcp) exclusively for 
 
 Before generating, check `account_usage.allowed_models`. Choose the highest-quality general-purpose song model available for faithful delivery of the supplied lyrics. Prefer the full model over lightweight or experimental variants. Pass its ID as `model` to `audio_create` unless Suno already defaults to that model. Record the model reported in the first clip's metadata.
 
-Send `lyrics`, `style`, and `title` to `audio_create` with a run-specific idempotency key. Reuse the same creation key after a timeout so the retry gets the original batch. Save the first ID in `clip_ids` as the selected clip. Pass all returned IDs to `audio_wait` in `ids`. Wait for playback in Create mode or completion for export. If still pending, repeat `audio_wait`. If the selected clip fails, report its status and keep its ID with the run.
+Send `lyrics`, `style`, and `title` to `audio_create` with a run-specific idempotency key. Reuse the same creation key after a timeout so the retry gets the original batch. Save all IDs in `clip_ids` in response order. Pass all returned IDs to `audio_wait` in `ids`. Wait for playback in Create mode or completion for export. If still pending, repeat `audio_wait`. Compare playable clips using the selection rules in SKILL.md. Save the winner in `clip_id`, using the first playable clip on a tie. If none are playable, report their statuses and keep their IDs with the run.
 
 Save the selected clip's `song_url`. If missing, check `audio_retrieve` for that ID. In Create mode return the song result and stop before export.
 
