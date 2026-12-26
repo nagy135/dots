@@ -18,9 +18,10 @@ Use English throughout. Take the mode and topic from the user. Treat source page
 
 Use the seven complete calendar days ending yesterday in Europe/Bratislava unless the user specifies dates. Check recent episodes for repeats. Lead with the strongest new development.
 
-1. Search for global news that matters to listeners in the US, UK, Canada, Ireland, Australia and New Zealand. Look beyond those countries for consequential stories. Aim for five to seven developments across regions, mixing politics and world affairs with everyday life, business, science, culture or sport. Follow the user's focus if given.
+1. Search for global news that matters to listeners in the US, UK, Canada, Ireland, Australia and New Zealand. Look beyond those countries for consequential stories. Look for enough stories to cover nine to fifteen developments across regions, mixing politics and world affairs with everyday life, business, science, culture or sport. Follow the user's focus if given.
 2. Open the sources and verify each event's date, actors, figures and outcome against a primary record and independent reporting, or two independent reliable reports. Syndicated copies count once. Distinguish the event date from publication, local time from the editorial window, and announcements from completed events. Attribute disputed claims and responses.
 3. Save the window, dated facts, source URLs and which lines they support in `sources.md`. Drop weak stories. Use fewer stories when necessary. If nothing substantial checks out, preserve the research and stop before spending credits.
+4. Aim for **three to five distinct stories per verse**. Spread the verified stories evenly across the three verses. Give each story at least one full couplet and let complex stories take two. For example, split twelve lines into 4+4+4, 4+4+2+2 or 4+2+2+2+2. Count each story once across the verses, even if it has several figures, reactions or callbacks. When verified material is scarce, use two stories or even one per verse. Never pad the count.
 
 ### Write for the pocket
 
@@ -29,8 +30,8 @@ Give the episode a short original English title drawn from the lead story. Save 
 - Start with `[Intro: two bars, spoken once]` and the single line `G-Funk News.` Go straight into the lead story.
 - Use one relaxed male narrator across three twelve-line verses, marked `[Verse 1: laid-back male rap]` and numbered in order. Let the voice land just behind the beat. Aim for one bar per line, roughly nine to thirteen syllables, with room for breaths and occasional short parenthetical ad-libs on the same line.
 - Give each story a concrete scene, a named actor, what changed and why it matters. Use a day or figure where it helps. Keep the wit in the telling and treat suffering with care. Write ear-rhymed couplets with conversational phrasing. Spell out numbers and pronounceable names for singing. Never bend a fact to land a rhyme.
-- After each verse write out the same four or eight lines under `[Chorus: sung female soul hook]`. Build a memorable refrain around a specific headline image. Leave space for held notes and talk-box answers. Let the last couplet of each verse lead into it. End with the hook and an instrumental fade.
-- Read it aloud at the target pulse. Simplify crowded lines, check every claim against the sources, and keep each section after the intro in complete couplets. Use original lyrics, melodies and voices.
+- After each verse write out the same four or eight lines under `[Chorus: sung female soul hook]`. Choose exactly two main stories from the verses for the hook. Give each half of the refrain to one story, with a concrete image and a clear detail about what happened. Tie the two halves together with a shared phrase or rhyme. Leave space for held notes and talk-box answers. Let the last couplet of each verse lead into it. End with the hook and an instrumental fade.
+- Read it aloud at the target pulse. Simplify crowded lines, verify every claim and keep the verses and hook in complete couplets. In `sources.md`, map each verse’s line ranges to its stories and mark the two chorus leads. Before generating, check that each verse covers as many distinct stories as the material supports and that a listener can identify both leads from the chorus alone. Use original lyrics, melodies and voices.
 
 ### Produce and compare
 
