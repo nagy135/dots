@@ -81,7 +81,10 @@ If an upload receipt says private or unlisted, check the live status of that sam
 runner="$HOME/Library/Application Support/Rapove Novinky/venv/bin/python"
 "$runner" scripts/youtube.py verify
 "$runner" scripts/youtube.py upload "$run_dir" --title "$title" --description "$run_dir/youtube-description.txt" --visibility public
+"$runner" scripts/youtube.py status "$run_dir"
 ```
+
+The script also serves G-Funk News through `--channel g-funk-news`. Without that option it uses Rapové Novinky. The `status` command waits for processing, checks the channel and visibility and saves the `youtube` object in run.json. It exits with an error until the video is processed and public. After a dropped connection the upload resumes by itself. If it still stops, repeat the same command.
 
 Retry with the same run path, title, description and visibility. The uploader locks the run and stores the file digest, resumable session or completed receipt under the user-private `~/Library/Application Support/Rapove Novinky/uploads/`. After an interruption it queries that session for the accepted byte range or receipt. If Google reports an expired session after an uncertain transfer, reconcile against the channel’s uploads before starting another. Copy the returned video ID, actual visibility and status into the run record.
 

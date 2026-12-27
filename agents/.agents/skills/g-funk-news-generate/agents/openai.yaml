@@ -1,4 +1,4 @@
 interface:
   display_name: "G-Funk News"
-  short_description: "Turn global headlines into English G-funk songs and videos"
+  short_description: "Turn global headlines into English G-funk songs, videos and YouTube uploads"
   default_prompt: "Use $g-funk-news-generate to make this week’s global news bulletin and return the Suno links."

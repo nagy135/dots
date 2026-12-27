@@ -1,6 +1,6 @@
 # Illustrated lyric video
 
-Work in the episode folder for the selected clip. Check its ID against the export and alignment before reuse. If switching takes, keep separate media and timing files. Set `run_dir` to the absolute folder containing that take's files, `title` to the song title and `window` to the English date range. Resolve the real skill directory before running its shared scripts.
+Work in the episode folder for the selected clip. Check its ID against the export and alignment before reuse. If switching takes, keep separate media and timing files. Before finishing, move the chosen take's files to the top of the episode folder and rename the older lyrics. The YouTube, post and Reel tools only look there. Set `clip_id` and `song_url` in run.json to that take. Set `run_dir` to the absolute folder containing that take's files, `title` to the song title and `window` to the English date range. Resolve the real skill directory before running its shared scripts.
 
 ## Export and timing
 
@@ -49,4 +49,4 @@ ffmpeg -hide_banner -nostdin -n \
   -c:a aac -b:a 192k -ar 48000 -ac 2 -t "$audio_duration" -movflags +faststart video.pending.mp4
 ```
 
-Confirm 1920×1080 H.264 video, AAC audio and duration within 0.25 seconds of the MP3 with ffprobe. Decode with `ffmpeg -v error -xerror -i video.pending.mp4 -f null -`. Inspect the intro, both sides of cuts, both highlights in each section, repeated hooks and outro. Verify English labels, readable lines, image relevance and sync. Rename the verified file to `video.mp4`, record `video_verified_at` with timezone in run.json and deliver the local video and thumbnail in chat. Stop there.
+Confirm 1920×1080 H.264 video, AAC audio and duration within 0.25 seconds of the MP3 with ffprobe. Decode with `ffmpeg -v error -xerror -i video.pending.mp4 -f null -`. Inspect the intro, both sides of cuts, both highlights in each section, repeated hooks and outro. Verify English labels, readable lines, image relevance and sync. Rename the verified file to `video.mp4`, record `video_verified_at` with timezone in run.json and deliver the local video and thumbnail in chat. Stop there unless the mode is Deploy.
