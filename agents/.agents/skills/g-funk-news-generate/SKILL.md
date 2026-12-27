@@ -5,7 +5,7 @@ description: Create G-Funk News episodes from verified global headlines for Engl
 
 # Generate G-Funk News
 
-**The G-Funk News channel does not exist yet.** Publishing will be added later. Never sign into a channel, create one, post, or upload an episode. If asked to publish, explain that limitation. Keep every episode separate from Rapové Novinky.
+The [G-Funk News YouTube channel](https://www.youtube.com/@GFunkNews) has channel ID `UCdxDO25UJ-vq33T0KcYuANg`. It shares a Google login with Rapové Novinky. Keep their episodes separate. This skill supports local delivery only. Never sign into a channel, create one, post, or upload an episode. If asked to publish, explain that limitation.
 
 - `$g-funk-news-generate` or a topic alone runs **Create**. Return both playable Suno links, leading with the recommended take. Stop before downloads, artwork or rendering.
 - `$g-funk-news-generate download` or a request for a video runs **Video**. Finish Create and deliver a local illustrated MP4 and thumbnail. For a follow-up, resume the same episode and use the listener's chosen take if specified.
