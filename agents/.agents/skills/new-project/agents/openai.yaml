@@ -1,0 +1,5 @@
+interface:
+  display_name: "New Project"
+  short_description: "Set up a new project in ~/Code, GitHub and T3 Code"
+policy:
+  allow_implicit_invocation: true
