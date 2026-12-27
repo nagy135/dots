@@ -3,15 +3,14 @@ import { hash } from 'node:crypto'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { resolve, dirname, basename } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { rapove, gFunk, type Channel } from './channels.ts'
 
-const username = 'rapove_novinky'
-const accountId = '17841411584586429'
-function keychainToken() {
-  return execFileSync('/usr/bin/security', ['find-generic-password', '-s', 'Rapove Novinky Publisher',
+function keychainToken({ service, username }: Channel) {
+  return execFileSync('/usr/bin/security', ['find-generic-password', '-s', service,
     '-a', username, '-w'], {encoding:'utf8'}).trim()
 }
 
-export function draft(file: string) {
+export function draft(file: string, { username }: Channel = rapove) {
   const post = JSON.parse(readFileSync(file, 'utf8'))
   if (post.username !== username || typeof post.caption !== 'string')
     throw Error('Wrong account or missing caption')
@@ -48,7 +47,8 @@ async function relay(file: string, sha256: string, request: typeof fetch) {
   return url.href
 }
 
-export function client(token: string, version: string, request = fetch) {
+export function client(token: string, version: string, request = fetch, channel: Channel = rapove) {
+  const { username, accountId } = channel
   if (!token || !/^v\d+\.\d+$/.test(version)) throw Error('Missing token or invalid graph version')
   async function graph(path: string, fields?: Record<string, string>) {
     const response = await request('https://graph.facebook.com/' + version + '/' + path, {
@@ -71,7 +71,7 @@ export function client(token: string, version: string, request = fetch) {
     return id(me.id)
   }
   async function publish(file: string, mediaUrl: string, approval: string) {
-    const post = draft(file)
+    const post = draft(file, channel)
     const fingerprint = hash('sha256', JSON.stringify(post))
     if (approval !== fingerprint) throw Error('Review the exact account, caption and media first')
     const receipt = resolve(dirname(file), fingerprint + '.receipt.json')
@@ -104,15 +104,32 @@ export function client(token: string, version: string, request = fetch) {
     }
     throw Error('Processing timed out before publishing')
   }
-  return {check,publish}
+  async function verify(file: string) {
+    const post = draft(file, channel)
+    const fingerprint = hash('sha256', JSON.stringify(post))
+    const path = resolve(dirname(file), fingerprint + '.receipt.json')
+    const receipt = JSON.parse(readFileSync(path, 'utf8'))
+    if (receipt.user !== accountId) throw Error('Wrong account in receipt')
+    const media = id(receipt.media)
+    await check()
+    const live = await graph(media + '?fields=id,username,caption,permalink')
+    if (live.id !== media || live.username !== username || live.caption !== post.caption || !live.permalink)
+      throw Error('Verify the live media manually. Do not retry publication.')
+    return { username, media, permalink: live.permalink }
+  }
+  return {check,publish,verify}
 }
 
-export function macClient() {
-  return client(keychainToken(), 'v27.0')
+export function macClient(channel: Channel = rapove) {
+  return client(keychainToken(channel), 'v27.0', fetch, channel)
 }
 
 if (import.meta.main) {
-  const [action,file,url,approval] = process.argv.slice(2)
+  const args = process.argv.slice(2)
+  const channel = args[0] === '--g-funk-news' ? gFunk : rapove
+  if (channel === gFunk) args.shift()
+  const { username } = channel
+  const [action,file,url,approval] = args
   if (action === 'draft') {
     const bytes = readFileSync(url)
     const caption = readFileSync(0,'utf8')
@@ -120,12 +137,13 @@ if (import.meta.main) {
     writeFileSync(file, JSON.stringify({username, image:resolve(url), caption, sha256:hash('sha256', bytes)}, null, 2), {flag:'wx',mode:0o600})
   }
   if (action === 'preview' || action === 'draft') {
-    const post = draft(file)
+    const post = draft(file, channel)
     console.log({...post, fingerprint:hash('sha256',JSON.stringify(post))})
   } else {
-    const api = macClient()
+    const api = macClient(channel)
     if (action === 'check') console.log({username, user:await api.check()})
+    else if (action === 'verify') console.log(await api.verify(file))
     else if (action === 'publish') console.log(await api.publish(file,url,approval))
-    else throw Error('Expected preview, check or publish')
+    else throw Error('Expected preview, check, publish or verify')
   }
 }

@@ -1,0 +1,193 @@
+import { execFileSync } from 'node:child_process'
+import { hash, randomUUID } from 'node:crypto'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { draft, macClient } from './publisher.ts'
+import { createArchive } from './archive.ts'
+import type { Channel } from './channels.ts'
+
+const read = (file: string) => readFileSync(file, 'utf8')
+
+export function createReels(channel: Channel) {
+  const root = join(homedir(), 'Documents', channel.archive)
+  const { source } = createArchive(channel)
+  const order = ['verse-1', 'chorus', 'verse-2']
+  const hashtags = channel.reelTags
+
+  function episodeLink(path: string) {
+    const { youtube } = JSON.parse(read(join(path, 'run.json')))
+    if (
+      typeof youtube?.id !== 'string' ||
+      !/^[\w-]{11}$/.test(youtube.id) ||
+      youtube.channel_id !== channel.youtube ||
+      youtube.visibility !== 'public' ||
+      youtube.upload_status !== 'processed'
+    )
+      throw Error('Missing verified public YouTube episode in ' + path + '/run.json')
+    const link = 'https://youtu.be/' + youtube.id
+    const watch = 'https://www.youtube.com/watch?v=' + youtube.id
+    if (youtube.url && youtube.url !== link && youtube.url !== watch)
+      throw Error('YouTube URL does not match the episode ID in ' + path + '/run.json')
+    return link
+  }
+
+  const footer = (link: string) => `\n\n${link}\n\n${hashtags}`
+
+  const canonical = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+
+  function section(action: 'plan' | 'render', path: string, part: string, cwd?: string) {
+    const script = join(import.meta.dirname, 'render.py')
+    return JSON.parse(
+      execFileSync('python3', ['-IB', script, action, path, part, channel.language], {
+        cwd,
+        encoding: 'utf8',
+      }),
+    )
+  }
+
+  function next(base = root) {
+    const src = source(undefined, base)
+    const folder = join(base, 'reels', src.id)
+    const history = []
+    for (const part of order) {
+      const dir = join(folder, part)
+      if (!existsSync(dir)) continue
+      const saved = JSON.parse(read(join(dir, 'reel.json')))
+      if (saved.episode !== src.id || saved.part !== part || !saved.status)
+        throw Error('Check incomplete Reel history at ' + dir)
+      history.push({
+        part,
+        dir,
+        caption: saved.caption,
+        status: saved.status,
+        permalink: saved.permalink,
+      })
+    }
+    const part = order.find((p) => !history.some((h) => h.part === p))
+    if (!part) return { episode: src.id, history, exhausted: true as const }
+    return {
+      episode: src.id,
+      history,
+      exhausted: false as const,
+      path: src.path,
+      description: src.description,
+      posts: src.history.map((p) => p.caption),
+      part,
+      plan: section('plan', src.path, part),
+    }
+  }
+
+  function save(file: string, data: object) {
+    const tmp = file + '.' + randomUUID()
+    writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+    renameSync(tmp, file)
+  }
+
+  function prepare(episode: string, part: string, caption: string, base = root) {
+    const src = next(base)
+    if (src.exhausted || src.episode !== episode || src.part !== part)
+      throw Error('Selection changed or exhausted. Run next again.')
+    const previous = [src.description, ...src.posts, ...src.history.map((h) => h.caption)]
+    const link = episodeLink(src.path)
+    let body = caption.trim()
+    if (body.endsWith(hashtags)) body = body.slice(0, -hashtags.length).trimEnd()
+    if (body.endsWith(link)) body = body.slice(0, -link.length).trimEnd()
+    if (/\byoutu(?:\.be|be\.com)\//i.test(body))
+      throw Error('Write the caption without YouTube links')
+    if (/#[_\p{L}\p{N}]/u.test(body)) throw Error('Write the caption without hashtags')
+    const plain = canonical(body)
+    caption = body + footer(link)
+    if (!plain || caption.length > 2200 || previous.some((c) => canonical(c).includes(plain)))
+      throw Error('Write a fresh caption for this section')
+    const folder = join(base, 'reels', src.episode)
+    mkdirSync(folder, { recursive: true, mode: 0o700 })
+    const dir = join(folder, part)
+    // Only a complete local draft consumes a slot. Concurrent renders cannot replace it.
+    const staging = mkdtempSync(join(folder, '.render-'))
+    try {
+      const plan = section('render', src.path, part, staging)
+      if (JSON.stringify(plan) !== JSON.stringify(src.plan)) throw Error('Section changed')
+      const file = join(staging, 'reel.json')
+      const data = {
+        episode,
+        ...plan,
+        username: channel.username,
+        video: 'reel.mp4',
+        caption,
+        sha256: hash('sha256', readFileSync(join(staging, 'reel.mp4'))),
+        created_at: new Date().toISOString(),
+        status: 'draft',
+      }
+      writeFileSync(join(staging, 'caption.txt'), caption, { mode: 0o600 })
+      save(file, data)
+      const fingerprint = hash('sha256', JSON.stringify(draft(file, channel)))
+      save(file, { ...data, fingerprint })
+      renameSync(staging, dir)
+      return { dir, episode, part, caption, fingerprint }
+    } finally {
+      rmSync(staging, { recursive: true, force: true })
+    }
+  }
+
+  async function publish(
+    dir: string,
+    fingerprint: string,
+    base = root,
+    connect: () => Pick<ReturnType<typeof macClient>, 'publish'> = () => macClient(channel),
+  ) {
+    const file = join(dir, 'reel.json')
+    const saved = read(file)
+    const data = JSON.parse(saved)
+    const post = draft(file, channel)
+    if (
+      !order.includes(data.part) ||
+      !/^[\w-]+$/.test(data.episode) ||
+      resolve(dir) !== join(base, 'reels', data.episode, data.part) ||
+      data.status !== 'draft' ||
+      data.video !== 'reel.mp4' ||
+      post.media_type !== 'REELS' ||
+      data.fingerprint !== fingerprint ||
+      hash('sha256', JSON.stringify(post)) !== fingerprint ||
+      post.caption !== read(join(dir, 'caption.txt'))
+    )
+      throw Error('Expected the unchanged, approved Reel draft')
+    const link = episodeLink(join(base, 'videos', data.episode))
+    if (!post.caption.endsWith(footer(link)))
+      throw Error('Review the Reel again with the current YouTube link before publishing')
+    const api = connect()
+    const lock = join(dir, '.publishing')
+    writeFileSync(lock, fingerprint, { flag: 'wx', mode: 0o600 })
+    try {
+      if (read(file) !== saved) throw Error('Draft changed')
+      save(file, { ...data, status: 'submitting' })
+      const result = await api.publish(file, 'relay', fingerprint)
+      const published_at = new Date().toISOString()
+      save(file, { ...data, ...result, published_at, status: 'published' })
+      return result
+    } finally {
+      rmSync(lock)
+    }
+  }
+
+  async function run() {
+    const [action, arg, extra] = process.argv.slice(2)
+    if (action === 'next') console.log(JSON.stringify(next(), null, 2))
+    else if (action === 'draft') console.log(prepare(arg, extra, readFileSync(0, 'utf8')))
+    else if (action === 'publish') console.log(await publish(arg, extra))
+    else throw Error('Use next, draft <episode> <part> or publish <dir> <fingerprint>')
+  }
+  return { next, prepare, publish, run }
+}

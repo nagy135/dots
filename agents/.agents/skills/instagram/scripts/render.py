@@ -5,7 +5,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-PARTS = {"verse-1": "1. SLOHA", "chorus": "REFRÉN", "verse-2": "2. SLOHA"}
+PARTS = {
+    "sk": {"verse-1": "1. SLOHA", "chorus": "REFRÉN", "verse-2": "2. SLOHA"},
+    "en": {"verse-1": "VERSE 1", "chorus": "CHORUS", "verse-2": "VERSE 2"},
+}
+BRANDS = {"sk": "RAPOVÉ NOVINKY", "en": "G-FUNK NEWS"}
 FPS = 30
 
 
@@ -16,8 +20,8 @@ def frame(timecode):
     return (cs * FPS + 99) // 100
 
 
-def plan(src, part):
-    label = PARTS[part]
+def plan(src, part, language):
+    label = PARTS[language][part]
     events = []
     for row in (src / "lyrics.ass").read_text().splitlines():
         if not row.startswith("Dialogue:"):
@@ -83,10 +87,10 @@ def stamp(seconds):
     return f"0:{cs//6000:02}:{cs//100%60:02}.{cs%100:02}"
 
 
-def overlay(section):
+def overlay(section, language):
     duration = section["end"] - section["start"]
     events = [HEADER.rstrip(), f'Dialogue: 0,0:00:00.00,{stamp(duration)},Label,,0,0,0,,'
-              r'{\pos(500,340)\fad(150,0)}RAPOVÉ NOVINKY   /   ' + section["label"]]
+              r'{\pos(500,340)\fad(150,0)}' + BRANDS[language] + '   /   ' + section["label"]]
     lines = section["lines"]
     # Fade in both rows once per couplet. Only the highlight changes on line two.
     for i in range(0, len(lines), 2):
@@ -104,10 +108,10 @@ def overlay(section):
     return "\n".join(events) + "\n"
 
 
-def render(src, section):
+def render(src, section, language):
     start, end = section["start"], section["end"]
     duration = end - start
-    Path("lyrics.ass").write_text(overlay(section))
+    Path("lyrics.ass").write_text(overlay(section, language))
     # Keep every original picture cut and audio sample in the selected interval.
     # Remove the landscape lyric band and reflow its cues for the vertical canvas.
     filters = (
@@ -135,11 +139,11 @@ def render(src, section):
 
 
 if __name__ == "__main__":
-    action, folder, part = sys.argv[1:]
+    action, folder, part, language = sys.argv[1:]
     src = Path(folder).resolve()
-    section = plan(src, part)
+    section = plan(src, part, language)
     if action == "render":
-        render(src, section)
+        render(src, section, language)
     elif action != "plan":
         raise SystemExit("Expected plan or render")
     print(json.dumps(section, ensure_ascii=False))
