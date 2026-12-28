@@ -7,7 +7,7 @@ description: Create G-Funk News episodes from verified global headlines for Engl
 
 The [G-Funk News YouTube channel](https://www.youtube.com/@GFunkNews) has channel ID `UCdxDO25UJ-vq33T0KcYuANg`. It shares a Google login with Rapové Novinky. Keep their episodes separate. Publish only in Deploy mode.
 
-Resolve all links and scripts from this skill’s real directory (follow symlinks). Read and follow [the shared generation workflow](../news-workflows/generate.md) for mode selection, resuming, planning, research with two independent agents, song structure and Suno calls. Apply the channel rules below at each step. Load video and upload instructions only for the requested stages.
+Resolve all links and scripts from this skill’s real directory (follow symlinks). Read and follow [the shared generation workflow](../news-workflows/generate.md) for mode selection, resuming, planning, research assignments and verse targets, song structure and Suno calls. Apply the channel rules below at each step. Load video and upload instructions only for the requested stages.
 
 - `$g-funk-news-generate` or a topic alone runs **Create**. Return both playable Suno links, leading with the recommended take. Stop before downloads, artwork or rendering.
 - `$g-funk-news-generate download` or a request for a video runs **Video**. Finish Create and deliver a local illustrated MP4 and thumbnail. For a follow-up, resume the same episode and use the listener's chosen take if specified.
