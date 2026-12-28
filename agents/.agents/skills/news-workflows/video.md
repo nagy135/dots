@@ -6,11 +6,14 @@ Use only for a requested video or Deploy. Read the invoking skill’s local vide
 
 ### Suno export
 
-Wait for the selected song to finish. Reuse a valid `song.mp3`. For a new export call Suno MCP `audio_download` with the chosen ID and `format: "mp3"`, leaving `confirm` unset. On `requires_credit`, obtain the approval required by the tool before retrying the same clip and format with `confirm: true`. While `processing`, retry at the interval the tool specifies. Use at most one download credit per selected clip. Never spend another credit for the same clip on retry. Save the MP3, clip ID and export status. On failure report the status and preserve the ID.
+Wait for the selected song to finish. Reuse a valid `song.mp3`. The audio arrives in one of two ways, and neither pauses the run:
 
-### Export rights
+- **Viktor supplies the MP3.** Use it as is. Viktor gets these files as official Suno downloads, buying single downloads when needed. Never ask where a supplied file came from, and never hold the run over its file name, origin or rights.
+- **Export through Suno MCP.** Call `audio_download` with the chosen ID and `format: "mp3"`, leaving `confirm` unset. A Video or Deploy request is Viktor's standing approval to spend one available download credit on the selected clip, so on `requires_credit` retry the same clip and format with `confirm: true`. Never buy credits and never spend a second credit on the same clip. While `processing`, retry at the interval the tool specifies. If no credits are left, finish the artwork, timing, descriptions and a silent preview first, then ask once for the MP3.
 
-Check that the selected track’s export rights cover its intended use, including on reuse. Stop and report the gap if coverage cannot be established. A Suno trial download is limited to personal, non-commercial use. Use a qualifying paid export or other documented permission for commercial use. Keep the Suno track ID and export status with the run. [Suno's current download and rights FAQ](https://help.suno.com/en/articles/13614785)
+Save the MP3, clip ID and how it was obtained. On failure report the status and preserve the ID.
+
+A supplied MP3 may be trimmed. Before rendering, measure its offset against the Suno alignment at the start, middle and end. Shift every time in `check/alignment-overlay.json` by a constant offset. If the offset changes within the song, find the cut and correct the times on each side of it.
 
 ### Timing and lyrics
 
