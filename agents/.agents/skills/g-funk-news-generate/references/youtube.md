@@ -1,6 +1,6 @@
 # YouTube upload
 
-Use only in Deploy mode, after `video.mp4` is verified and `video_verified_at` is set. The upload runs through the YouTube API on Viktor's Mac. It needs no browser.
+Follow [the shared upload workflow](../../news-workflows/youtube.md) in Deploy mode only.
 
 The channel is [G-Funk News](https://www.youtube.com/@GFunkNews), ID `UCdxDO25UJ-vq33T0KcYuANg`. The uploader is shared with Rapové Novinky. Always pass `--channel g-funk-news`, because the default is the Slovak channel. The script stops if the account it reaches is not the chosen channel.
 
@@ -38,10 +38,6 @@ runner="$HOME/Library/Application Support/Rapove Novinky/venv/bin/python"
 
 Run the upload in the background and wait for its completion notice. It is public by default and a slow connection can take over ten minutes. Use the song title alone as the video title, up to 100 characters.
 
-- **Dropped connections:** the uploader resumes by itself. If it still stops, repeat the exact same command. It continues the saved session and never creates a second video. Keep the title, description and `video.mp4` unchanged until it finishes.
-- **Already uploaded:** repeating the command returns the existing link. If the outcome is ever unclear, look at the channel's videos before starting anything new.
-- **Status:** this waits for processing, checks the channel and visibility, tries the thumbnail and saves everything under `youtube` in `run.json`. Reels need that record. If it reports that processing is not finished, run it again. Success means `processed` and `public`.
-
 ## Known limits
 
 - **Custom thumbnail:** as of 2026-12-28 YouTube refuses it with `forbidden` until Viktor verifies the channel's phone number at [youtube.com/verify](https://www.youtube.com/verify). Until then YouTube picks a frame. Report the refusal in one line and link the prepared image. It does not block publishing. After verification, run `status` again with `--thumbnail`.
@@ -49,4 +45,4 @@ Run the upload in the background and wait for its completion notice. It is publi
 - **Later edits:** the saved permission covers uploading, thumbnails and reading. Changing a published title, description or visibility has to be done in YouTube Studio.
 - **Lost access:** if Google declines the token refresh, run `"$runner" scripts/youtube.py --channel g-funk-news setup`. It opens Opera, where Viktor must pick the G-Funk News channel. Credentials stay in macOS Keychain under `g-funk-news.youtube`. Never print them.
 
-Receipts are kept in `~/Library/Application Support/G-Funk News/uploads/`. For a new Mac, follow the setup notes in the Rapové Novinky [production guide](../../rapove-novinky-generate/references/production.md#youtube-upload).
+Receipts are kept in `~/Library/Application Support/G-Funk News/uploads/`. For a new Mac, use `--channel g-funk-news` for setup too. Follow the shared client setup notes in the Rapové Novinky [production guide](../../rapove-novinky-generate/references/production.md#youtube-upload).
