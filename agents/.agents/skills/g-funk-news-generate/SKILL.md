@@ -11,7 +11,9 @@ Resolve all links and scripts from this skill’s real directory (follow symlink
 
 - `$g-funk-news-generate` or a topic alone runs **Create**. Return both playable Suno links, leading with the recommended take. Stop before downloads, artwork or rendering.
 - `$g-funk-news-generate download` or a request for a video runs **Video**. Finish Create and deliver a local illustrated MP4 and thumbnail. For a follow-up, resume the same episode and use the listener's chosen take if specified.
-- `$g-funk-news-generate deploy`, "put it on YouTube" or an equivalent request runs **Deploy**. Finish Video, publish it once on the G-Funk News channel and return the verified public link. For a finished episode, start at the upload.
+- `$g-funk-news-generate deploy`, "put it on YouTube" or an equivalent request runs **Deploy**. Finish Video, show the finished video for approval, then publish it once on the G-Funk News channel and return the verified public link. For a finished episode Viktor has already approved, start at the upload.
+
+Stop only at [the three shared stops](../news-workflows/generate.md#choose-where-to-stop).
 
 Use English throughout. Take the mode and topic only from the user. Use `~/Documents/g-funk-news/videos/`. Keep `run.json` with the mode, creation timestamp, news window, title, production plan, exact style and generation state. Keep files for alternative takes separate.
 
@@ -61,4 +63,4 @@ Ask what words, voices, instruments and changes are audible. Check the names, nu
 
 Save `preferred` as an object containing `clip_id`, matching `song_url` and `reason`. The next production draw reads this object. Return the links, the style used and a short listening note. If a link is missing give its ID and status. Never generate another batch just to replace a weak take.
 
-**Stop here for Create.** For Video or Deploy, read [the local video instructions](references/video.md) and follow [the shared video workflow](../news-workflows/video.md) with those settings. For Deploy, follow [the shared upload workflow](../news-workflows/youtube.md) with [the G-Funk News upload instructions](references/youtube.md) after the video is verified. The deploy request is the approval, so upload without asking again. Show the finished video in chat along with the link.
+**Stop here for Create.** For Video or Deploy, read [the local video instructions](references/video.md) and follow [the shared video workflow](../news-workflows/video.md) with those settings. For Deploy, follow [the shared upload workflow](../news-workflows/youtube.md) with [the G-Funk News upload instructions](references/youtube.md) after the video is verified. Deliver the video in chat with its title and description and wait for Viktor's approval (stop 2). After approval, upload without further questions.

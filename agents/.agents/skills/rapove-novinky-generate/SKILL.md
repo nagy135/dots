@@ -11,13 +11,7 @@ Resolve all links and scripts from this skill’s real directory (follow symlink
 
 ## Choose the mode
 
-Run through the requested stage. The pipeline has exactly three stops:
-
-1. **Songs created.** Return the Suno links. Continue when Viktor picks a take or supplies its MP3.
-2. **Video made.** Show the finished, verified video, ready to publish. Continue when Viktor approves it.
-3. **Published.** Return the YouTube link.
-
-Between stops, keep going without questions or approval requests. Never add a stop, including for the audio's origin, rights or a download credit. If something outside your control makes the next step impossible, such as a missing song file or a YouTube channel mismatch, finish all other work first and report it once.
+Run through the requested stage. Stop only at [the three shared stops](../news-workflows/generate.md#choose-where-to-stop).
 
 | Mode | Example invocation | Result |
 | --- | --- | --- |
