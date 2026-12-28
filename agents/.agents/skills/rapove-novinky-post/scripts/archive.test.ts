@@ -84,7 +84,7 @@ test('latest verified video, unique stills, separate drafts and local history', 
     top = Math.min(top, y)
     bottom = Math.max(bottom, y)
   })
-  assert.ok(right - left > 500 && left > 40 && right < 1040)
+  assert.ok(right - left > 250 && left >= 351 && right < 729)
   assert.ok(bottom - top > 70 && top > 40 && bottom < 568)
   assert.ok(Math.abs((left + right) / 2 - 540) < 20)
   assert.ok(Math.abs((top + bottom) / 2 - 304) < 30)
@@ -116,4 +116,13 @@ test('latest verified video, unique stills, separate drafts and local history', 
   assert.equal(source('a', root).history.length, 2)
   assert.equal(source('a', root).images[0].image, 'shots/b.png')
   assert.equal(readFileSync(join(first.dir, 'caption.txt'), 'utf8'), expected)
+  // A single unbreakable word must never silently clip or become tiny type.
+  writeFileSync(
+    join(root, 'videos/a/run.json'),
+    JSON.stringify({
+      video_verified_at: '2026-12-25',
+      title: 'W'.repeat(50),
+    }),
+  )
+  assert.throws(() => make('Ďalší týždeň'), /does not fit the profile grid/)
 })

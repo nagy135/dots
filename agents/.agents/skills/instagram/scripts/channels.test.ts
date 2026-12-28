@@ -21,7 +21,7 @@ test('G-Funk drafts, account checks, receipts and links stay separate from Rapov
     put(
       'run.json',
       JSON.stringify({
-        title: 'Sundown',
+        title: 'Steady Hands in Orbit',
         video_verified_at: '2026-12-27T00:00:00Z',
         youtube: {
           id: 'TEST_a-b123',
@@ -57,6 +57,27 @@ test('G-Funk drafts, account checks, receipts and links stay separate from Rapov
   assert.throws(() => reels.prepare(episode, 'verse-1', 'On the coast', root), /verified public/)
   metadata(gFunk.youtube)
   const photo = posts.prepare(episode, 'shots/art.png', 'High tide', root)
+  // The phone preview must show the whole stacked title with clear side gutters.
+  const tile = execFileSync('ffmpeg', [
+    '-v',
+    'error',
+    '-i',
+    join(photo.dir, 'grid.jpg'),
+    '-pix_fmt',
+    'gray',
+    '-f',
+    'rawvideo',
+    '-',
+  ])
+  assert.equal(tile.length, 126 * 168)
+  const rows = new Set<number>()
+  tile.forEach((value, i) => {
+    if (value < 200) return
+    const x = i % 126
+    assert.ok(x >= 10 && x < 116)
+    rows.add(Math.floor(i / 126))
+  })
+  assert.equal([...rows].filter((y) => !rows.has(y - 1)).length, 3)
   const reel = reels.prepare(episode, 'verse-1', 'On the coast', root)
   assert.equal(photo.caption, 'High tide\n\n' + gFunk.postTags)
   assert.equal(reel.caption, 'On the coast\n\nhttps://youtu.be/TEST_a-b123\n\n' + gFunk.reelTags)

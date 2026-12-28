@@ -79,12 +79,8 @@ export function createArchive(channel: Channel) {
     return { id, path, title, description, images, history }
   }
 
-  // Use the same font and subtitle renderer as the lyric videos. ASS alignment 5
-  // centers the entire block, including titles that wrap onto multiple lines.
-  function titleOverlay(title: string) {
-    const longest = Math.max(...title.split(/\s+/).map((word) => word.length))
-    const size = Math.floor(Math.min(146, 1480 / longest, 710 / Math.sqrt(title.length)))
-    if (size < 48 || /[{}\\\r\n]/.test(title)) throw Error('Check the title before rendering')
+  // Let libass wrap words in the middle 356 px, leaving room for the outline and shadow.
+  function titleOverlay(title: string, size: number) {
     return `[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
@@ -94,12 +90,61 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Title,Avenir Next Condensed,${size},&H00FFFFFF,&H00FFFFFF,&H001F140B,&H65000000,-1,0,0,0,100,100,0,0,1,6,4,5,64,64,0,1
+Style: Title,Avenir Next Condensed,${size},&H00FFFFFF,&H00FFFFFF,&H001F140B,&H65000000,-1,0,0,0,100,100,0,0,1,6,4,5,362,362,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:00.00,0:00:01.00,Title,,0,0,0,,${title}
 `
+  }
+
+  function renderPhoto(dir: string, shot: string, title: string) {
+    const scale = 'scale=1080:-2:flags=lanczos'
+    const overlay = 'ass=title.ass:fontsdir=/System/Library/Fonts'
+    const frame = (input: string, filters: string, ...output: string[]) =>
+      execFileSync(
+        'ffmpeg',
+        ['-v', 'error', '-nostdin', '-n', '-i', input, '-vf', filters, '-frames:v', '1', ...output],
+        { cwd: dir, maxBuffer: 2 * 1024 * 1024 },
+      )
+
+    // Measure the full alpha mask, including outline and shadow. Long words can
+    // exceed ASS margins, and accents can extend beyond the nominal line height.
+    for (let size = 134; size >= 62; size -= 6) {
+      writeFileSync(join(dir, 'title.ass'), titleOverlay(title, size))
+      const mask = frame(
+        shot,
+        [scale, 'format=rgba', 'colorchannelmixer=aa=0', overlay + ':alpha=1', 'alphaextract'].join(
+          ',',
+        ),
+        '-f',
+        'rawvideo',
+        '-',
+      )
+      const height = mask.length / 1080
+      // Use at most 35% of the photo and leave a gutter on each side of the 3:4 tile.
+      const safeWidth = Math.min(1080 * 0.35, height * 0.75 - 78)
+      const margin = Math.ceil((1080 - safeWidth) / 2)
+      let visible = false
+      const fits = mask.every((pixel, i) => {
+        if (!pixel) return true
+        visible = true
+        const x = i % 1080
+        const y = Math.floor(i / 1080)
+        return x >= margin && x < 1080 - margin && y >= 72 && y < height - 72
+      })
+      if (!visible || !fits) continue
+      frame(shot, [scale, overlay].join(','), '-q:v', '2', 'image.jpg')
+      frame(
+        'image.jpg',
+        'scale=126:168:force_original_aspect_ratio=increase,crop=126:168,setsar=1',
+        '-q:v',
+        '2',
+        'grid.jpg',
+      )
+      return
+    }
+    throw Error('Full title does not fit the profile grid at a readable size')
   }
 
   function captionBody(caption: string) {
@@ -130,7 +175,7 @@ Dialogue: 0,0:00:00.00,0:00:01.00,Title,,0,0,0,,${title}
     )
       throw Error('Write a fresh, distinct caption of up to 2200 characters')
     if (!src.title) throw Error('Missing video title in run.json and lyrics.txt')
-    const overlay = titleOverlay(src.title)
+    if (/[{}\\\r\n]/.test(src.title)) throw Error('Check the title before rendering')
     const now = new Date().toISOString()
     const dir = join(
       base,
@@ -140,26 +185,7 @@ Dialogue: 0,0:00:00.00,0:00:01.00,Title,,0,0,0,,${title}
     )
     mkdirSync(dir, { recursive: true, mode: 0o700 })
     const jpg = join(dir, 'image.jpg')
-    writeFileSync(join(dir, 'title.ass'), overlay)
-    execFileSync(
-      'ffmpeg',
-      [
-        '-v',
-        'error',
-        '-nostdin',
-        '-n',
-        '-i',
-        join(src.path, image),
-        '-vf',
-        'scale=1080:-2:flags=lanczos,ass=title.ass:fontsdir=/System/Library/Fonts',
-        '-q:v',
-        '2',
-        '-frames:v',
-        '1',
-        jpg,
-      ],
-      { cwd: dir },
-    )
+    renderPhoto(dir, join(src.path, image), src.title)
     writeFileSync(join(dir, 'caption.txt'), caption)
     const file = join(dir, 'post.json')
     save(file, {
