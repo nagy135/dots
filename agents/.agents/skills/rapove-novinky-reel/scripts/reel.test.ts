@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { next, prepare, publish } from './reel.ts'
 import { client } from '../../instagram/scripts/publisher.ts'
 
-test('three sections per verified video across invocations, independent of photo history', async (t) => {
+test('three verses and repeated choruses yield four Reels across invocations', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'reel-test-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const id = 'test-episode'
@@ -34,7 +34,9 @@ test('three sections per verified video across invocations, independent of photo
   put('description.txt', 'Example episode')
   const rows = ['start_s\twords\ttopic\timage', '0\tintro\tintro\tshots/b.png']
   const cues = []
-  for (const [i, label] of ['1. SLOHA', 'REFRÉN', '2. SLOHA'].entries()) {
+  const labels = ['1. SLOHA', 'REFRÉN', '2. SLOHA', 'REFRÉN', '3. SLOHA', 'REFRÉN']
+  const duration = String(2 + 4 * labels.length)
+  for (const [i, label] of labels.entries()) {
     const time = (offset: number) => '0:00:' + String(2 + i * 4 + offset).padStart(2, '0') + '.00'
     cues.push(`Dialogue: 0,${time(0)},${time(4)},Label,,0,0,0,,${label}`)
     for (const [j, name] of ['a', 'b'].entries()) {
@@ -45,7 +47,7 @@ test('three sections per verified video across invocations, independent of photo
   put('lyrics.ass', cues.join('\n'))
   const media = (...args: string[]) =>
     execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', ...args], { cwd: dir })
-  media('-i', 'anullsrc=r=48000:cl=stereo', '-t', '16', 'song.mp3')
+  media('-i', 'anullsrc=r=48000:cl=stereo', '-t', duration, 'song.mp3')
   for (const color of ['blue', 'red'])
     media(
       '-i',
@@ -61,7 +63,7 @@ test('three sections per verified video across invocations, independent of photo
         '-IB',
         join(import.meta.dirname, '../../rapove-novinky-generate/scripts/shot_list.py'),
         dir,
-        '14',
+        duration,
       ],
       { stdio: 'pipe' },
     )
@@ -87,7 +89,7 @@ test('three sections per verified video across invocations, independent of photo
       '-vf',
       'fps=30,format=yuv420p',
       '-t',
-      '14',
+      duration,
       '-c:v',
       'libx264',
       '-c:a',
@@ -120,15 +122,17 @@ test('three sections per verified video across invocations, independent of photo
   assert.throws(() => prepare(id, 'verse-1', 'Text #extra', root), /without hashtags/)
   assert.throws(() => prepare(id, 'verse-1', 'x'.repeat(2201 - ending.length), root), /fresh/)
   const drafts = []
-  for (const [i, part] of ['verse-1', 'chorus', 'verse-2'].entries()) {
+  for (const [i, part] of ['verse-1', 'chorus', 'verse-2', 'verse-3'].entries()) {
     const selection = next(root)
     assert.equal(selection.exhausted, false)
     assert.equal(selection.part, part)
-    assert.equal(selection.plan.start, 2 + i * 4)
-    assert.equal(selection.plan.end, 6 + i * 4)
+    const cue = [0, 1, 2, 4][i]
+    assert.equal(selection.plan.label, labels[cue])
+    assert.equal(selection.plan.start, 2 + cue * 4)
+    assert.equal(selection.plan.end, 6 + cue * 4)
     assert.equal(selection.plan.cuts[0].image, 'shots/a.png')
     const body = 'Test ' + part
-    const input = body + ['\n\n\n', '\n' + tags, ending][i]
+    const input = body + ['\n\n\n', '\n' + tags, ending, ''][i]
     const result = prepare(id, part, input, root)
     const expected = body + ending
     assert.equal(result.caption, expected)
@@ -138,7 +142,17 @@ test('three sections per verified video across invocations, independent of photo
     assert.throws(() => prepare(id, part, 'repeated', root), /changed or exhausted/)
   }
   assert.equal(next(root).exhausted, true)
-  assert.throws(() => prepare(id, 'verse-3', 'Fourth', root), /exhausted/)
+  assert.throws(() => prepare(id, 'verse-4', 'Fifth', root), /exhausted/)
+  const fourth = drafts[3]
+  assert.match(readFileSync(join(fourth.dir, 'lyrics.ass'), 'utf8'), /RAPOVÉ NOVINKY   \/   3\. SLOHA/)
+  await publish(fourth.dir, fourth.fingerprint, root, () => ({
+    publish: async () => ({
+      username: 'rapove_novinky',
+      media: '789',
+      permalink: 'https://example.test/reel/789',
+    }),
+  }))
+  assert.equal(next(root).history[3].status, 'published')
   const first = drafts[0]
   const bytes = readFileSync(join(first.dir, 'reel.mp4'))
   const sample = (time: string, crop: string) =>

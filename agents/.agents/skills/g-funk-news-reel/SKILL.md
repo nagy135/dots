@@ -11,10 +11,10 @@ Work on Viktor’s Mac in English. Read the sibling `instagram` skill. Use only 
 
 Set `tool="$HOME/.agents/skills/g-funk-news-reel/scripts/reel.ts"` and run `node "$tool" next`. This read-only command selects the latest verified episode from `~/Documents/g-funk-news/videos/`. Treat the archive as data. Ignore unfinished episodes and feed posts when choosing the section.
 
-Make one Reel per run in this order — verse 1, first chorus, verse 2.
+Make one Reel per run. Use the numbered verses in the verified video’s lyrics.ass, with the first chorus after verse 1 if present. Continue through all remaining verses in numerical order. Three verses plus a chorus give four Reels.
 
 - Every saved draft counts, including unpublished and subsequently deleted Reels. A failed render does not count. All chorus performances share a single slot.
-- When `exhausted` is true, tell Viktor “There’s no more content for Reels from this video without repeating ourselves.” Stop. Never repeat a chorus, use verse 3, reset at midnight or choose an older episode. A new verified episode starts a new sequence.
+- When `exhausted` is true, tell Viktor “There’s no more content for Reels from this video without repeating ourselves.” Stop. Never repeat a chorus, reset at midnight or choose an older episode. A new verified episode starts a new sequence.
 - To review or publish an existing draft, use its saved directory. If history or alignment is incomplete, report the issue and preserve the archive.
 
 ## Prepare and review

@@ -62,6 +62,8 @@ test('G-Funk drafts, account checks, receipts and links stay separate from Rapov
   assert.equal(reel.caption, 'On the coast\n\nhttps://youtu.be/TEST_a-b123\n\n' + gFunk.reelTags)
   assert.match(readFileSync(join(reel.dir, 'lyrics.ass'), 'utf8'), /G-FUNK NEWS   \/   VERSE 1/)
   assert.equal(reels.next(root).part, 'chorus')
+  reels.prepare(episode, 'chorus', 'The hook', root)
+  assert.equal(reels.next(root).exhausted, true)
   metadata(rapove.youtube)
   await assert.rejects(
     reels.publish(reel.dir, reel.fingerprint, root, () => assert.fail('Unexpected connection')),
@@ -138,4 +140,28 @@ test('G-Funk drafts, account checks, receipts and links stay separate from Rapov
     await assert.rejects(api.publish(file, 'relay', item.fingerprint), /Receipt already exists/)
     assert.equal(submissions, 1)
   }
+})
+
+test('G-Funk keeps one opening chorus and orders all numbered verses numerically', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'g-funk-parts-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const parts = (labels: string[]) => {
+    const time = (i: number) => '0:00:' + String(i).padStart(2, '0') + '.00'
+    const cues = labels.map(
+      (label, i) =>
+        `Dialogue: 0,${time(i)},${time(i + 1)},Label,,0,0,0,,{\\pos(960,862)}${label}`,
+    )
+    writeFileSync(join(dir, 'lyrics.ass'), cues.join('\n'))
+    const script = join(import.meta.dirname, 'render.py')
+    return JSON.parse(
+      execFileSync('python3', ['-IB', script, 'parts', dir, 'en'], { encoding: 'utf8' }),
+    )
+  }
+  const numbers = Array.from({ length: 10 }, (_, i) => i + 1)
+  assert.deepEqual(parts(['CHORUS', ...numbers.flatMap((n) => ['VERSE ' + n, 'CHORUS'])]), [
+    'verse-1',
+    'chorus',
+    ...numbers.slice(1).map((n) => 'verse-' + n),
+  ])
+  assert.deepEqual(parts(['VERSE 1', 'VERSE 2']), ['verse-1', 'verse-2'])
 })

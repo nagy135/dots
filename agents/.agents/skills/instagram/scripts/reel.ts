@@ -20,7 +20,6 @@ const read = (file: string) => readFileSync(file, 'utf8')
 export function createReels(channel: Channel) {
   const root = join(homedir(), 'Documents', channel.archive)
   const { source } = createArchive(channel)
-  const order = ['verse-1', 'chorus', 'verse-2']
   const hashtags = channel.reelTags
 
   function episodeLink(path: string) {
@@ -48,10 +47,12 @@ export function createReels(channel: Channel) {
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim()
 
-  function section(action: 'plan' | 'render', path: string, part: string, cwd?: string) {
+  function section(action: 'parts' | 'plan' | 'render', path: string, part?: string, cwd?: string) {
     const script = join(import.meta.dirname, 'render.py')
+    const args = ['-IB', script, action, path]
+    if (part !== undefined) args.push(part)
     return JSON.parse(
-      execFileSync('python3', ['-IB', script, action, path, part, channel.language], {
+      execFileSync('python3', [...args, channel.language], {
         cwd,
         encoding: 'utf8',
       }),
@@ -61,6 +62,7 @@ export function createReels(channel: Channel) {
   function next(base = root) {
     const src = source(undefined, base)
     const folder = join(base, 'reels', src.id)
+    const order: string[] = section('parts', src.path)
     const history = []
     for (const part of order) {
       const dir = join(folder, part)
@@ -153,8 +155,8 @@ export function createReels(channel: Channel) {
     const data = JSON.parse(saved)
     const post = draft(file, channel)
     if (
-      !order.includes(data.part) ||
       !/^[\w-]+$/.test(data.episode) ||
+      !section('parts', join(base, 'videos', data.episode)).includes(data.part) ||
       resolve(dir) !== join(base, 'reels', data.episode, data.part) ||
       data.status !== 'draft' ||
       data.video !== 'reel.mp4' ||

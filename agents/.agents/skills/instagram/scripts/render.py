@@ -5,10 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-PARTS = {
-    "sk": {"verse-1": "1. SLOHA", "chorus": "REFRÉN", "verse-2": "2. SLOHA"},
-    "en": {"verse-1": "VERSE 1", "chorus": "CHORUS", "verse-2": "VERSE 2"},
-}
+VERSE = {"sk": r"([1-9][0-9]*)\. SLOHA", "en": r"VERSE ([1-9][0-9]*)"}
+CHORUS = {"sk": "REFRÉN", "en": "CHORUS"}
 BRANDS = {"sk": "RAPOVÉ NOVINKY", "en": "G-FUNK NEWS"}
 FPS = 30
 
@@ -20,23 +18,43 @@ def frame(timecode):
     return (cs * FPS + 99) // 100
 
 
-def plan(src, part, language):
-    label = PARTS[language][part]
-    events = []
+def sections(src, language):
+    verses = {}
+    chorus = None
+    lines = []
     for row in (src / "lyrics.ass").read_text().splitlines():
         if not row.startswith("Dialogue:"):
             continue
         _, start, end, style, _, _, _, _, _, text = row.split(",", 9)
-        if style in ("Label", "Active"):
-            events.append((style, frame(start), frame(end), re.sub(r"\{[^}]*\}", "", text)))
-    # Use the first performance of the chorus, matching the finished video's edit.
-    bounds = next(((a, b) for kind, a, b, text in events
-                   if kind == "Label" and text == label), None)
-    if not bounds:
-        raise ValueError(f"Missing {label} in the verified video subtitles")
-    first, stop = bounds
-    active = sorted((a, b, text) for kind, a, b, text in events
-                    if kind == "Active" and first <= a < stop)
+        if style not in ("Label", "Active"):
+            continue
+        text = re.sub(r"\{[^}]*\}", "", text)
+        cue = frame(start), frame(end), text
+        if style == "Active":
+            lines.append(cue)
+        elif text == CHORUS[language] and chorus is None:
+            chorus = cue
+        elif match := re.fullmatch(VERSE[language], text):
+            verses.setdefault(int(match[1]), cue)
+
+    if verses and max(verses) != len(verses):
+        raise ValueError("Check verse numbering in the verified video subtitles")
+    # Keep the existing draft order even for songs that open with the chorus.
+    parts = {}
+    if verses:
+        parts["verse-1"] = verses.pop(1)
+    if chorus:
+        parts["chorus"] = chorus
+    for n in sorted(verses):
+        parts[f"verse-{n}"] = verses[n]
+    if not parts:
+        raise ValueError("No verse or chorus labels in the verified video subtitles")
+    return parts, lines
+
+
+def plan(src, part, parts, cues):
+    first, stop, label = parts[part]
+    active = sorted(cue for cue in cues if first <= cue[0] < stop)
     if (not active or len(active) % 2 or active[0][0] != first or active[-1][1] != stop
             or any(a >= b for a, b, _ in active)
             or any(left[1] != right[0] for left, right in zip(active, active[1:]))
@@ -139,11 +157,16 @@ def render(src, section, language):
 
 
 if __name__ == "__main__":
-    action, folder, part, language = sys.argv[1:]
+    action, folder, *args, language = sys.argv[1:]
     src = Path(folder).resolve()
-    section = plan(src, part, language)
-    if action == "render":
-        render(src, section, language)
-    elif action != "plan":
-        raise SystemExit("Expected plan or render")
-    print(json.dumps(section, ensure_ascii=False))
+    parts, cues = sections(src, language)
+    if action == "parts":
+        print(json.dumps(list(parts)))
+    elif action in ("plan", "render"):
+        part, = args
+        section = plan(src, part, parts, cues)
+        if action == "render":
+            render(src, section, language)
+        print(json.dumps(section, ensure_ascii=False))
+    else:
+        raise SystemExit("Expected parts, plan or render")
