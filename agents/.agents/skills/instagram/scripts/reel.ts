@@ -20,7 +20,19 @@ const read = (file: string) => readFileSync(file, 'utf8')
 export function createReels(channel: Channel) {
   const root = join(homedir(), 'Documents', channel.archive)
   const { source } = createArchive(channel)
-  const hashtags = channel.reelTags
+  function reelTags(topics: string[] = []) {
+    const fixed = channel.reelTags.split(' ')
+    if (
+      !Array.isArray(topics) ||
+      topics.length !== channel.reelTopicCount ||
+      topics.some((tag) => typeof tag !== 'string' || !/^(?=.*\p{L})[\p{L}\p{M}\p{N}_]+$/u.test(tag))
+    )
+      throw Error(`Expected ${channel.reelTopicCount} topic tags as separate words without #`)
+    const tags = [...fixed, ...topics.map((tag) => '#' + tag)]
+    if (new Set(tags.map((tag) => tag.normalize().toLowerCase())).size !== tags.length)
+      throw Error('Use distinct topic tags without repeating the fixed hashtags')
+    return tags.join(' ')
+  }
 
   function episodeLink(path: string) {
     const { youtube } = JSON.parse(read(join(path, 'run.json')))
@@ -39,7 +51,7 @@ export function createReels(channel: Channel) {
     return link
   }
 
-  const footer = (link: string) => `\n\n${link}\n\n${hashtags}`
+  const footer = (link: string, hashtags: string) => `\n\n${link}\n\n${hashtags}`
 
   const canonical = (s: string) =>
     s
@@ -98,12 +110,13 @@ export function createReels(channel: Channel) {
     renameSync(tmp, file)
   }
 
-  function prepare(episode: string, part: string, caption: string, base = root) {
+  function prepare(episode: string, part: string, caption: string, base = root, topics: string[] = []) {
     const src = next(base)
     if (src.exhausted || src.episode !== episode || src.part !== part)
       throw Error('Selection changed or exhausted. Run next again.')
     const previous = [src.description, ...src.posts, ...src.history.map((h) => h.caption)]
     const link = episodeLink(src.path)
+    const hashtags = reelTags(topics)
     let body = caption.trim()
     if (body.endsWith(hashtags)) body = body.slice(0, -hashtags.length).trimEnd()
     if (body.endsWith(link)) body = body.slice(0, -link.length).trimEnd()
@@ -111,7 +124,7 @@ export function createReels(channel: Channel) {
       throw Error('Write the caption without YouTube links')
     if (/#[_\p{L}\p{N}]/u.test(body)) throw Error('Write the caption without hashtags')
     const plain = canonical(body)
-    caption = body + footer(link)
+    caption = body + footer(link, hashtags)
     if (!plain || caption.length > 2200 || previous.some((c) => canonical(c).includes(plain)))
       throw Error('Write a fresh caption for this section')
     const folder = join(base, 'reels', src.episode)
@@ -129,6 +142,7 @@ export function createReels(channel: Channel) {
         username: channel.username,
         video: 'reel.mp4',
         caption,
+        ...(topics.length ? { topicTags: topics } : {}),
         sha256: hash('sha256', readFileSync(join(staging, 'reel.mp4'))),
         created_at: new Date().toISOString(),
         status: 'draft',
@@ -167,8 +181,8 @@ export function createReels(channel: Channel) {
     )
       throw Error('Expected the unchanged, approved Reel draft')
     const link = episodeLink(join(base, 'videos', data.episode))
-    if (!post.caption.endsWith(footer(link)))
-      throw Error('Review the Reel again with the current YouTube link before publishing')
+    if (!post.caption.endsWith(footer(link, reelTags(data.topicTags))))
+      throw Error('Review the Reel again with the current YouTube link and hashtags before publishing')
     const api = connect()
     const lock = join(dir, '.publishing')
     writeFileSync(lock, fingerprint, { flag: 'wx', mode: 0o600 })
@@ -185,11 +199,11 @@ export function createReels(channel: Channel) {
   }
 
   async function run() {
-    const [action, arg, extra] = process.argv.slice(2)
+    const [action, arg, extra, ...topics] = process.argv.slice(2)
     if (action === 'next') console.log(JSON.stringify(next(), null, 2))
-    else if (action === 'draft') console.log(prepare(arg, extra, readFileSync(0, 'utf8')))
+    else if (action === 'draft') console.log(prepare(arg, extra, readFileSync(0, 'utf8'), root, topics))
     else if (action === 'publish') console.log(await publish(arg, extra))
-    else throw Error('Use next, draft <episode> <part> or publish <dir> <fingerprint>')
+    else throw Error('Use next, draft <episode> <part> [topic tags...] or publish <dir> <fingerprint>')
   }
   return { next, prepare, publish, run }
 }

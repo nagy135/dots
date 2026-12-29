@@ -16,3 +16,9 @@ tool="$HOME/.agents/skills/g-funk-news-reel/scripts/reel.ts"
 publisher="$HOME/.agents/skills/instagram/scripts/publisher.ts"
 ig=(node "$publisher" --g-funk-news)
 ```
+
+## Choose tags for this Reel
+
+After `next`, use the selected lines, opening shot and sources to pick three distinct, searchable tags for the story this excerpt leads with. Prefer names of people, teams, events, places or specific subjects. Check spelling against the sources. Avoid unrelated trends, generic filler and tags for stories only covered elsewhere in the episode. Choose afresh for each cut.
+
+Set `topic_tags` to three bare words without `#`, using CamelCase for multiword names. For a Reel about Bronny guarding LeBron, for example, use `topic_tags=(NBA LeBronJames BronnyJames)`. Pass these as separate arguments to the shared draft command. The tool supplies `#gfunk #rapnews` and appends the three topic tags after the YouTube link. Check all five in the caption before review. Keep the saved tags when resuming an existing draft.

@@ -11,8 +11,9 @@ import * as reels from '../../g-funk-news-reel/scripts/reel.ts'
 import * as posts from '../../g-funk-news-post/scripts/archive.ts'
 
 test('G-Funk drafts, account checks, receipts and links stay separate from Rapové Novinky', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'g-funk-test-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const home = mkdtempSync(join(tmpdir(), 'g-funk-test-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const root = join(home, 'Documents', gFunk.archive)
   const episode = 'test'
   const dir = join(root, 'videos', episode)
   mkdirSync(join(dir, 'shots'), { recursive: true })
@@ -78,12 +79,45 @@ test('G-Funk drafts, account checks, receipts and links stay separate from Rapov
     rows.add(Math.floor(i / 126))
   })
   assert.equal([...rows].filter((y) => !rows.has(y - 1)).length, 3)
-  const reel = reels.prepare(episode, 'verse-1', 'On the coast', root)
+  const topics = ['NBA', 'LeBronJames', 'BronnyJames']
+  for (const invalid of [
+    [],
+    ['NBA'],
+    [...topics, 'Lakers'],
+    ['NBA', 'nba', 'Lakers'],
+    ['NBA', 'GFunk', 'Lakers'],
+    ['NBA', '#Lakers', 'LA'],
+    ['NBA', 'Los Angeles', 'LA'],
+  ]) {
+    assert.throws(() => reels.prepare(episode, 'verse-1', 'Tipoff', root, invalid), /topic tags/)
+  }
+  assert.throws(
+    () => reels.prepare(episode, 'verse-1', 'Tipoff #extra', root, topics),
+    /without hashtags/,
+  )
+  const reel = reels.prepare(episode, 'verse-1', 'Tipoff', root, topics)
   assert.equal(photo.caption, 'High tide\n\n' + gFunk.postTags)
-  assert.equal(reel.caption, 'On the coast\n\nhttps://youtu.be/TEST_a-b123\n\n' + gFunk.reelTags)
+  assert.equal(
+    reel.caption,
+    'Tipoff\n\nhttps://youtu.be/TEST_a-b123\n\n#gfunk #rapnews #NBA #LeBronJames #BronnyJames',
+  )
+  assert.equal(readFileSync(join(reel.dir, 'caption.txt'), 'utf8'), reel.caption)
   assert.match(readFileSync(join(reel.dir, 'lyrics.ass'), 'utf8'), /G-FUNK NEWS   \/   VERSE 1/)
   assert.equal(reels.next(root).part, 'chorus')
-  reels.prepare(episode, 'chorus', 'The hook', root)
+  const tool = join(import.meta.dirname, '../../g-funk-news-reel/scripts/reel.ts')
+  execFileSync(process.execPath, [tool, 'draft', episode, 'chorus', 'NASA', 'Spacewalk', 'ISS'], {
+    env: { ...process.env, HOME: home },
+    input: 'The hook',
+  })
+  const hookDir = join(root, 'reels', episode, 'chorus')
+  const file = join(hookDir, 'reel.json')
+  const hook = JSON.parse(readFileSync(file, 'utf8'))
+  assert.ok(hook.caption.endsWith('#gfunk #rapnews #NASA #Spacewalk #ISS'))
+  writeFileSync(file, JSON.stringify({ ...hook, topicTags: topics }))
+  await assert.rejects(
+    reels.publish(hookDir, hook.fingerprint, root, () => assert.fail('Unexpected connection')),
+    /hashtags/,
+  )
   assert.equal(reels.next(root).exhausted, true)
   metadata(rapove.youtube)
   await assert.rejects(

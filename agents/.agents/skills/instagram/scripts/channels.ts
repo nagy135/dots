@@ -7,6 +7,7 @@ export const rapove = {
   language: 'sk',
   postTags: '#slovensko #politika #satira #novinky #rap',
   reelTags: '#slovensko #rap #humor #politika #spravy',
+  reelTopicCount: 0,
 } as const
 
 export const gFunk = {
@@ -17,7 +18,8 @@ export const gFunk = {
   youtube: 'UCdxDO25UJ-vq33T0KcYuANg',
   language: 'en',
   postTags: '#gfunknews #worldnews #gfunk #hiphop #newsinmusic',
-  reelTags: '#gfunknews #gfunk #westcoasthiphop #worldnews #rap',
+  reelTags: '#gfunk #rapnews',
+  reelTopicCount: 3,
 } as const
 
 export type Channel = typeof rapove | typeof gFunk

@@ -117,6 +117,7 @@ test('three verses and repeated choruses yield four Reels across invocations', a
   assert.throws(() => prepare(id, 'verse-1', 'Test https://youtu.be/WRONG_video', root), /YouTube/)
   assert.throws(() => prepare(id, 'verse-1', prior, root), /fresh/)
   const tags = '#slovensko #rap #humor #politika #spravy'
+  assert.throws(() => prepare(id, 'verse-1', 'Test', root, ['NBA']), /topic tags/)
   const ending = '\n\n' + upload.url + '\n\n' + tags
   assert.throws(() => prepare(id, 'verse-1', tags, root), /fresh/)
   assert.throws(() => prepare(id, 'verse-1', 'Text #extra', root), /without hashtags/)
