@@ -24,16 +24,38 @@ For a fresh song, run `python3 -I scripts/production.py "$run_dir"` with the cha
 
 Use `Europe/Bratislava` for editorial dates. By default, cover the seven complete calendar days ending yesterday. Apply the channel’s date and topic rules and check recent episodes for repeats before briefing researchers.
 
-For each fresh song, start **two independent research agents** on the most capable available model while you also research online. If concurrency is limited, run the researchers in batches. Give each researcher the same exact date window and time zone, topic, saved production plan, channel-specific editorial and writing rules and the requirements below. Each must independently search the web, open the sources, verify the facts and return a dated story list with links and a complete draft lyric. Assign research and drafting only. No further delegation, file writes, Suno calls or publishing by researchers.
+### Round 1 — Independent reporting
 
-Wait for all researchers to finish before finalizing. Combine their findings with your own and keep the best lines. Check the underlying sources yourself. Agreement between researchers does not count as independent reporting. If an agent is unavailable, retry with another available agent. If the full team cannot run, report that limitation and complete the missing research yourself.
+You are the editor. For each fresh song, spawn **three independent research agents** (A, B and C) in parallel on the most capable available model. Keep their handles for a second round. Give all three the same date window, time zone, topic, channel brief and recent coverage. Each covers the full brief independently. Keep their findings separate until all three return. Researchers only report and argue their picks. They never delegate, write files, draft lyrics, call Suno or publish.
 
-1. Lead with new developments. Use actual event dates, even when reported later.
-2. Seek nine to fifteen developments. Check each event's date, actors, figures and outcome against a primary record and independent reporting or two independent reliable reports. Syndicated copies count once. Distinguish event and publication dates, proposals and outcomes. Attribute disputed claims and responses. Save the window, dated facts and source links in `sources.md`. Drop weak stories. If nothing substantial checks out, preserve the research and stop before spending credits.
-3. Aim for **three to five distinct stories per verse**. Spread the verified stories evenly across the three verses. Give each story at least one full couplet and let complex stories take two. For example, split twelve lines into 4+4+4, 4+4+2+2 or 4+2+2+2+2. Count each story once across the verses, even if it has several figures, reactions or callbacks. When verified material is scarce, use two stories or even one per verse. Never pad the count.
-4. Use the channel's exact one-bar spoken tag once, then verse one on the next downbeat. Never open with the chorus. Write three 12-line verses in rhyming couplets, aiming for one bar per line. Spell out numbers. Keep the facts intact. Use the channel's markers, voices, syllable targets and rhyme rules.
-5. Lead into the same written-out chorus after each verse. Choose exactly two main stories from the verses and give each story half of the hook. Follow the channel's hook length, wording and ending rules.
-6. Save the title and section-tagged performance in `lyrics.txt`. In `sources.md`, map each verse’s line ranges to the stories and sources that support them. Mark both chorus leads. Check every factual line against `sources.md`, then check rhyme and rhythm. Check that the verses cover as many distinct stories as the material supports and that the chorus alone identifies both leads.
+Give each researcher the following brief.
+
+- Search and read relevant material on **at least 50 distinct websites per researcher**. Return a site log with one opened URL per site and the count. Count a site's pages, subdomains and mirrors once. Search snippets and failed opens do not count. Overlap between researchers is fine.
+- Return **30 distinct news developments** ranked strongest first. For each, include the event date, actors, change, key figure or outcome, source links and a brief reason for its rank. If fewer qualify, explain the shortfall. Never pad, split one event into reactions or widen the window.
+- Check facts against a primary record and independent reporting or two independent reliable reports. Syndicated copies count once. Distinguish event and publication dates, proposals and outcomes. Attribute disputed claims and responses.
+
+Recount distinct sites from each log and check the ranked lists. Send incomplete work back to its researcher before merging. If capacity is limited, stagger the work. Retry interrupted assignments. If a required round remains impossible, preserve progress and report the gap. Leave lyrics and generation pending.
+
+### Editor's first ranking
+
+After all three reports arrive, save the window, site logs and original lists in `research.md` in the run folder. Merge by underlying event, even across different headlines. Keep distinct new decisions separate. Give each story a stable ID and retain its evidence and each researcher's original rank. Count each nominating agent once, for example `2/3 · A #4 · C #9`. Freeze these counts before discussion. Agreement measures interest and cannot establish independent sourcing.
+
+Rank the **entire merged list** yourself by impact, relevance to the audience, novelty and strength of evidence. A 1/3 story can lead. Save this provisional ranking with brief reasons and a clear top-ten cutoff in `research.md`.
+
+### Round 2 — Challenge the ranking
+
+Send the same full ranked list, IDs, counts, original ranks, reasons and evidence links back to **the same three agents**. Ask each to defend its strongest picks, especially those below the cutoff or ranked too low. For each proposed change, give the ID, current and proposed ranks, which story should give way, and a sourced reason the change improves the lineup. Flag factual weaknesses and concede better picks where warranted. If the order stands, explain the closest call.
+
+Wait for all three replies. Record their arguments and your decisions on contested places in `research.md`. You have the final say. Open the underlying sources yourself and apply the same verification standard to each finalist. Drop weak or repeated stories and check the next candidate as needed. Save the **final ranked top 10** in `sources.md` with the window, story IDs, dated facts, attributions and supporting links. Use fewer if fewer qualify. If nothing substantial checks out, preserve the research and stop before spending credits.
+
+### Write from the final facts
+
+Only the editor writes lyrics, after finalizing `sources.md`. Lead with the strongest new development. Use actual event dates, even when reported later.
+
+1. Cover each selected story once across three verses, normally **4 + 3 + 3 stories** for ten. Give each at least one full couplet and let complex stories take two or more. For example, split twelve lines into 4+4+2+2 or 4+4+4. Spread a shorter list evenly. Never pad the count with reactions or callbacks.
+2. Use the channel's exact one-bar spoken tag once, then verse one on the next downbeat. Never open with the chorus. Write three 12-line verses in rhyming couplets, aiming for one bar per line. Spell out numbers. Keep the facts intact. Use the channel's markers, voices, syllable targets and rhyme rules.
+3. Lead into the same written-out chorus after each verse. Choose exactly two main stories from the verses and give each story half of the hook. Follow the channel's hook length, wording and ending rules.
+4. Save the title and section-tagged performance in `lyrics.txt`. In `sources.md`, map each verse’s line ranges to the stories and sources that support them. Mark both chorus leads. Check every factual line against `sources.md`, then check rhyme and rhythm. Check that the verses cover the final list and that the chorus alone identifies both leads.
 
 ## Generate and listen
 
