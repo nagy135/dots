@@ -1,0 +1,4 @@
+interface:
+  display_name: "Run for Time"
+  short_description: "Use the full time budget for delegated improvements"
+  default_prompt: "Use $run-for-time 2h to continue improving the current task."
