@@ -1,0 +1,3 @@
+interface:
+  display_name: "Current Threads Lifetime"
+  short_description: "Graph Claude Code threads from creation to now"

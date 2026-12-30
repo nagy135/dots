@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Current threads lifetime</title>
+<style>
+:root{color-scheme:light dark;
+  --ink:var(--foreground,light-dark(#191919,#efefef));
+  --soft:var(--muted-foreground,light-dark(#666,#9c9c9c));
+  --rule:color-mix(in srgb,var(--ink) 16%,transparent);
+  --paper:var(--background,light-dark(#fff,#191919));
+  --line:var(--chart-1,light-dark(#257de0,#338ced));
+  --now:var(--chart-2,light-dark(#0d9488,#2dd4bf));
+  --snooze:var(--chart-3,light-dark(#d97706,#fbbf24));
+  --snooze-ink:color-mix(in srgb,var(--snooze) 72%,var(--ink))}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:13px/1.45 var(--font-sans,system-ui)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;margin-bottom:12px}
+header b{font-size:17px;font-weight:600}
+header .at{margin-left:auto}
+.soft,header span{color:var(--soft)}
+header b{color:var(--ink)}
+section+section{margin-top:34px;padding-top:22px;border-top:1px solid var(--rule)}
+h2{font-size:15px;font-weight:600;margin:0}
+.about{margin:1px 0 12px;color:var(--soft)}
+svg{display:block;width:100%;overflow:visible}
+text{fill:var(--ink);font-size:12px}
+text.s,tspan.s{fill:var(--soft);font-size:11px;font-weight:400}
+text.n{font-variant-numeric:tabular-nums}
+.grid{stroke:var(--rule);fill:none}
+.l{stroke:var(--line);fill:none;stroke-linecap:round;stroke-linejoin:round}
+.wait .l{stroke-dasharray:2 6}
+.dot{fill:var(--line);stroke:var(--paper);stroke-width:2}
+.ghost{stroke:var(--soft);opacity:.45;fill:none;stroke-width:2;stroke-linecap:round}
+.lead{stroke:var(--soft);opacity:.45;fill:none}
+.hit{fill:transparent;stroke:transparent}
+.t{outline:none;cursor:default}
+a.t{cursor:pointer}
+td a{color:inherit;cursor:pointer;text-decoration-line:underline;text-underline-offset:3px;text-decoration-color:var(--soft)}
+.plot:has(.t:hover) .t:not(:hover),.plot:has(.t:focus-visible) .t:not(:focus-visible){opacity:.3}
+.me{font-weight:600}
+.life{stroke:var(--soft);opacity:.45;stroke-width:1.5;fill:none}
+.nap{stroke:var(--snooze);stroke-width:3;stroke-linecap:round;fill:none}
+.zz text,.zz tspan,text.zz{fill:var(--snooze-ink)}
+text.zz{font-size:11px}
+.gap{fill:var(--paper)}
+.zz text.n{fill:var(--ink)}
+.old text{fill:var(--soft)}
+.old .run{opacity:.45}
+.elbow{stroke:var(--soft);opacity:.6;fill:none}
+text.group{font-size:13px;font-weight:600}
+.run{fill:var(--line)}
+.tip{fill:var(--now)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-bottom:10px;font-size:12px;color:var(--soft)}
+.bar i{display:inline-block;width:18px;height:7px;border-radius:2px;margin-right:6px;background:var(--line)}
+.bar .k0{height:1.5px;vertical-align:middle;background:var(--soft)}
+.bar .k2{background:var(--now)}
+.bar .k3{height:3px;vertical-align:middle;background:var(--snooze)}
+.bar div{display:flex;gap:4px;margin-left:auto}
+.bar button{font:inherit;color:var(--soft);background:none;border:1px solid transparent;border-radius:6px;padding:2px 8px;cursor:pointer}
+.bar button:hover{color:var(--ink)}
+.bar button[aria-pressed=true]{color:var(--ink);border-color:var(--rule);font-weight:600}
+#tip{position:fixed;z-index:2;pointer-events:none;max-width:280px;padding:8px 10px;border:1px solid var(--rule);border-radius:7px;background:var(--popover,var(--paper));color:var(--popover-foreground,var(--ink));font-size:12px;overflow-wrap:anywhere}
+#tip b{display:block;font-size:14px}
+#tip span{display:block}
+details{margin-top:20px}
+summary{cursor:pointer;color:var(--soft)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px}
+th{text-align:left;font-weight:500;color:var(--soft)}
+th,td{padding:4px 12px 4px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+[hidden]{display:none}
+</style>
+<header></header>
+<main></main>
+<details><summary>Show as table</summary><div class="scroll"><table></table></div></details>
+<div id="tip" hidden></div>
+<script>
+const data = __DATA__;
+const {now, threads} = data, $ = s => document.querySelector(s), tip = $('#tip');
+for (const t of threads) t.ms = now - t.since;
+const longest = Math.max(0, ...threads.map(t => t.ms));
+const MIN = 60000, UNITS = [1/6,.5,1,2,5,10,15,30,60,120,240,480,720,1440,2880,10080].map(m => m*MIN);
+
+function el(parent, tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (cls) e.className = cls;
+  parent.append(e);
+  return e;
+}
+function s(parent, tag, attrs, text) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  parent.append(e);
+  return e;
+}
+function span(ms) {
+  const sec = Math.floor(ms/1000), m = Math.floor(sec/60), h = Math.floor(m/60), d = Math.floor(h/24);
+  if (d) return `${d}d` + (h%24 ? ` ${h%24}h` : '');
+  if (h) return `${h}h` + (m%60 ? ` ${m%60}m` : '');
+  return m ? `${m}m` : `${sec}s`;
+}
+const clock = t => new Date(t).toLocaleString('en-GB', {...(now-t > 864e5/2 && {day:'numeric',month:'short'}), hour:'2-digit', minute:'2-digit'});
+// Axis steps can fall between whole minutes.
+const step = ms => ms > MIN && ms%MIN ? `${Math.floor(ms/MIN)}m ${ms%MIN/1000}s` : span(ms);
+const stamp = t => new Date(t).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+let range = 'All';
+const count = (n, one, many = one+'s') => `${n} ${n === 1 ? one : many}`;
+// Time axis: the longest run plus a little air, with at most `most` round ticks.
+function scale(most, max = Math.max(longest, 30000)*1.04) {
+  const unit = UNITS.find(u => max/u <= most) || Math.ceil(max/most/864e5)*864e5;
+  const ticks = [];
+  for (let t = unit; t <= max; t += unit) ticks.push(t);
+  return {max, ticks};
+}
+// Shorten to the measured width. The tooltip and table keep the full title.
+function label(parent, attrs, t, width, note) {
+  const e = s(parent, 'text', {...attrs, class: t.current ? 'me' : ''}, '');
+  const main = document.createTextNode(t.title);
+  e.append(main);
+  if (note) s(e, 'tspan', {class:'s'}, note);
+  if (e.getComputedTextLength() > width) {
+    let lo = 1, hi = t.title.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo+hi)/2);
+      main.data = t.title.slice(0, mid).trimEnd() + '…';
+      if (e.getComputedTextLength() > width) hi = mid-1; else lo = mid;
+    }
+    main.data = t.title.slice(0, lo).trimEnd() + '…';
+  }
+  return e;
+}
+const here = t => t.current ? '  this thread' : '';
+const nap = t => `snoozed ${span(now-t.snooze[0])}`;
+const wake = t => t.snooze[1] ? `, ${span(t.snooze[1]-now)} left` : '';
+// Inside T3 Code's inline frame only web links get out. This page hands them to the app.
+const framed = window.parent !== window || !!window.ReactNativeWebView;
+// Ask the local opener first, so no browser flashes up. If it has quit, use the web link.
+const direct = framed && !window.ReactNativeWebView && data.opener;
+function linkTo(e, t) {
+  if (!direct) return e.setAttribute('href', href(t));
+  const go = () => fetch(`${direct}/${t.link}`).then(r => { if (!r.ok) throw r; }).catch(() => window.open(href(t), '_blank', 'noopener'));
+  e.setAttribute('role', 'link');
+  e.setAttribute('tabindex', 0);
+  e.addEventListener('click', go);
+  e.addEventListener('keydown', k => { if (k.key === 'Enter' && !k.repeat) go(); });
+}
+const href = t => t.link && (framed ? 'https://app.t3.codes' : 't3code:/')+'/threads/'+t.link;
+const spent = t => t.runs.reduce((sum, [a, b]) => sum+(b ?? now)-a, 0);
+function mark(svg, t, lines) {
+  const g = s(svg, t.link ? 'a' : 'g', {class:'t' + (t.status === 'running' ? '' : ' wait'), tabindex:0, ...(t.link ? {draggable:false} : {role:'img'}),
+    'aria-label': lines ? lines().join(', ') : `${t.title}, ${t.status} for ${span(t.ms)}, ${t.project}`});
+  if (t.link) linkTo(g, t);
+  const show = (x, y) => {
+    tip.replaceChildren();
+    if (lines) lines(x).forEach((text, i) => el(tip, i ? 'span' : 'b', text, i > 1 ? 'soft' : ''));
+    else {
+    el(tip, 'b', span(t.ms));
+    el(tip, 'span', t.title);
+    el(tip, 'span', `${t.project}${t.parent ? ', subagent' : ''}`, 'soft');
+    el(tip, 'span', `${t.status === 'running' ? 'Turn started' : t.status + ', turn started'} ${clock(t.since)}, thread open for ${span(now-t.opened)}`, 'soft');
+    }
+    if (t.link) el(tip, 'span', 'Click to open this thread', 'soft');
+    tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(4, Math.min(x+14, innerWidth-w-4)) + 'px';
+    tip.style.top = (y+16+h > innerHeight ? Math.max(4, y-h-10) : y+16) + 'px';
+  };
+  g.addEventListener('pointermove', e => show(e.clientX, e.clientY));
+  g.addEventListener('focus', () => { const r = g.getBoundingClientRect(); show(r.left+r.width/2, r.top); });
+  for (const e of ['pointerleave','blur']) g.addEventListener(e, () => tip.hidden = true);
+  return g;
+}
+const canvas = (box, w, h) => s(box, 'svg', {viewBox:`0 0 ${w} ${h}`, height:h, class:'plot'});
+
+const views = {
+  lanes: ['Lanes', 'One line per thread, longest first. Every line starts at zero, so lengths compare directly.', (box, w) => {
+    const row = 26, left = Math.min(250, w*.42), right = w-52, h = threads.length*row+24, svg = canvas(box, w, h);
+    const {max, ticks} = scale(w < 520 ? 3 : 6), x = ms => left+ms/max*(right-left);
+    for (const t of [0, ...ticks]) {
+      s(svg, 'path', {class:'grid', d:`M${x(t)} 0V${h-22}`});
+      s(svg, 'text', {class:'s n', x:x(t), y:h-6, 'text-anchor':'middle'}, t ? step(t) : '0');
+    }
+    threads.forEach((t, i) => {
+      const g = mark(svg, t), y = i*row+13;
+      s(g, 'rect', {class:'hit', x:0, y:y-13, width:w, height:row});
+      label(g, {x:0, y:y+4}, t, left-14, here(t));
+      s(g, 'path', {class:'l', 'stroke-width':4, d:`M${x(0)+2} ${y}H${Math.max(x(0)+2.1, x(t.ms))}`});
+      s(g, 'circle', {class:'dot', cx:Math.max(x(0)+2, x(t.ms)), cy:y, r:6});
+      s(g, 'text', {class:'n', x:x(t.ms)+12, y:y+4}, span(t.ms));
+    });
+  }],
+
+  branches: ['Branches', 'Time runs left to right and ends now. Subagents fork off the thread that started them. Grey marks a parent’s time before its current turn, or a parent that has stopped.', (box, w) => {
+    const all = [...threads, ...data.resting.map(r => ({...r, rest:true}))], ids = new Map(all.map(t => [t.id, t]));
+    const kids = new Map(), roots = [];
+    for (const t of all) {
+      if (ids.has(t.parent)) kids.set(t.parent, [...(kids.get(t.parent) || []), t]);
+      else roots.push(t);
+    }
+    // Children of a resting parent, or of one on a newer turn, can predate its line.
+    const first = t => Math.min(t.since ?? now, ...(kids.get(t.id) || []).map(first));
+    const rows = [];
+    let y = 14;
+    const place = (t, depth) => {
+      t.y = y; rows.push(t); y += 24;
+      // Latest first, so no fork crosses a sibling's line.
+      (kids.get(t.id) || []).sort((a, b) => first(b)-first(a)).forEach(k => place(k, depth+1));
+      if (!depth) y += 10;
+    };
+    roots.sort((a, b) => first(a)-first(b)).forEach(t => place(t, 0));
+    const h = y+16, svg = canvas(box, w, h), right = w*(w < 520 ? .42 : .52), left = 12;
+    const {max, ticks} = scale(w < 520 ? 2 : 4), x = at => right-(now-at)/max*(right-left);
+    for (const t of [0, ...ticks]) {
+      s(svg, 'path', {class:'grid', d:`M${x(now-t)} 0V${h-22}`});
+      s(svg, 'text', {class:'s n', x:x(now-t), y:h-6, 'text-anchor':'middle'}, t ? '−'+step(t) : 'now');
+    }
+    for (const t of rows) {
+      const from = first(t), up = ids.get(t.parent);
+      if (t.rest || from < t.since) s(svg, 'path', {class:'ghost', d:`M${x(from)-(up ? 0 : 8)} ${t.y}H${t.rest ? right : x(t.since)}`});
+      if (t.rest) { label(svg, {x:right+64, y:t.y+4, opacity:.65}, t, w-right-64, '  not running'); continue; }
+      const g = mark(svg, t), x0 = Math.min(x(t.since), right-1);
+      s(g, 'rect', {class:'hit', x:x0-8, y:t.y-12, width:w-x0+8, height:24});
+      s(g, 'path', {class:'l', 'stroke-width':up ? 2 : 4, d: up
+        ? `M${x0-8} ${up.y}V${t.y-8}Q${x0-8} ${t.y} ${x0} ${t.y}H${right}` : `M${x0} ${t.y}H${right}`});
+      s(g, 'circle', {class:'dot', cx:right, cy:t.y, r:up ? 5 : 6});
+      s(g, 'text', {class:'n', x:right+14, y:t.y+4}, span(t.ms));
+      label(g, {x:right+64+(up && w >= 520 ? 12 : 0), y:t.y+4}, t, w-right-64-(up && w >= 520 ? 12 : 0), here(t));
+    }
+  }],
+
+  burst: ['Burst', 'The count sits in the middle and each thread is a ray. Longer rays have run longer.', (box, w) => {
+    const wide = w >= 620, n = threads.length, R = wide ? 185 : Math.min(150, w/2-24), r0 = 44, cx = w/2, cy = R+22;
+    const h = cy*2, svg = canvas(box, w, h + (wide ? 0 : n*22+8)), {max, ticks} = scale(3);
+    const r = ms => r0+Math.max(ms/max*(R-r0), 2);
+    for (const t of ticks) {
+      s(svg, 'circle', {class:'grid', cx, cy, r:r(t)});
+    }
+    const spots = threads.map((t, i) => {
+      const a = (i+.5)/n*2*Math.PI, dx = Math.sin(a), dy = -Math.cos(a);
+      return {t, i, dx, dy, px:cx+dx*r(t.ms), py:cy+dy*r(t.ms)};
+    });
+    if (wide) for (const side of [1, -1]) {
+      const col = spots.filter(p => (p.dx >= 0 ? 1 : -1) === side).sort((a, b) => a.py-b.py);
+      const gap = Math.min(32, (h-20)/col.length);
+      // Keep each label level with its ray, then push neighbours apart inside the frame.
+      let y = 10-gap;
+      for (const p of col) { p.side = side; p.tight = gap < 28; y = p.ly = Math.max(p.py, y+gap); }
+      y = h-16+gap;
+      for (const p of col.toReversed()) y = p.ly = Math.min(p.ly, y-gap);
+    }
+    for (const p of spots) {
+      const {t, dx, dy, px, py} = p, g = mark(svg, t);
+      if (wide) {
+        const edge = cx+p.side*(R+14), room = w/2-R-20;
+        s(g, 'path', {class:'lead', d:`M${px} ${py}L${edge} ${p.ly}`});
+        label(g, {x:edge+p.side*6, y:p.ly+(p.tight ? 4 : -1), 'text-anchor':p.side > 0 ? 'start' : 'end'}, t, room, p.tight ? '  '+span(t.ms) : '');
+        if (!p.tight) s(g, 'text', {class:'s n', x:edge+p.side*6, y:p.ly+13, 'text-anchor':p.side > 0 ? 'start' : 'end'}, span(t.ms)+(t.current ? ', this thread' : ''));
+        s(g, 'rect', {class:'hit', x:p.side > 0 ? edge : 0, y:p.ly-14, width:room+6, height:30});
+      }
+      s(g, 'path', {class:'hit', 'stroke-width':20, d:`M${cx+dx*r0} ${cy+dy*r0}L${px} ${py}`, style:'pointer-events:stroke'});
+      s(g, 'path', {class:'l', 'stroke-width':4, d:`M${cx+dx*r0} ${cy+dy*r0}L${px} ${py}`});
+      s(g, 'circle', {class:'dot', cx:px, cy:py, r:6});
+      if (!wide) {
+        s(g, 'text', {class:'s n', x:cx+dx*(r(t.ms)+14), y:cy+dy*(r(t.ms)+14)+4, 'text-anchor':'middle'}, p.i+1);
+        const y = h+p.i*22+10;
+        s(g, 'rect', {class:'hit', x:0, y:y-15, width:w, height:22});
+        s(g, 'text', {class:'s n', x:18, y, 'text-anchor':'end'}, p.i+1);
+        label(g, {x:28, y}, t, w-90, here(t));
+        s(g, 'text', {class:'n', x:w, y, 'text-anchor':'end'}, span(t.ms));
+      }
+    }
+    // Ring captions sit in the gap between the last ray and the first.
+    for (const t of ticks) s(svg, 'text', {class:'s n', x:cx, y:cy-r(t)+4, 'text-anchor':'middle',
+      stroke:'var(--paper)', 'stroke-width':5, 'paint-order':'stroke'}, step(t));
+    s(svg, 'text', {x:cx, y:cy+6, 'text-anchor':'middle', style:'font-size:34px;font-weight:600'}, n);
+    s(svg, 'text', {class:'s', x:cx, y:cy+22, 'text-anchor':'middle'}, 'running');
+  }],
+
+  staircase: ['Staircase', 'Each step up is one more thread. The height at the right edge is how many are running now.', (box, w) => {
+    const n = threads.length, row = 24, left = 26, right = w-34, base = n*row+14, h = base+24, svg = canvas(box, w, h);
+    const {max, ticks} = scale(w < 520 ? 3 : 6), x = at => right-(now-at)/max*(right-left), y = i => base-(i+1)*row;
+    const every = [1,2,5,10,20,50].find(u => n/u <= 6) || 100;
+    for (let i = every; i <= n; i += every) s(svg, 'text', {class:'s n', x:left-10, y:y(i-1)+4, 'text-anchor':'end'}, i);
+    for (const t of [0, ...ticks]) s(svg, 'text', {class:'s n', x:x(now-t), y:h-4, 'text-anchor':'middle'}, t ? '−'+step(t) : 'now');
+    s(svg, 'path', {class:'grid', d:`M${left} ${base}H${right}`});
+    let d = `M${x(threads[0].since)} ${base}`;
+    threads.forEach((t, i) => d += `H${x(t.since)}V${y(i)}`);
+    s(svg, 'path', {d:d+`H${right}V${base}Z`, fill:'var(--line)', opacity:.1});
+    threads.forEach((t, i) => {
+      const g = mark(svg, t), x0 = Math.min(x(t.since), right-1), inside = right-x0, outside = x0-left;
+      const note = `  ${span(t.ms)}${t.current ? ', this thread' : ''}`;
+      s(g, 'rect', {class:'hit', x:left, y:y(i)-row+4, width:right-left, height:row});
+      s(g, 'path', {class:'l', 'stroke-width':2, d:`M${x0} ${y(i)+row}V${y(i)}H${right}`});
+      if (inside >= outside) label(g, {x:x0+6, y:y(i)+16}, t, inside-12, note);
+      else label(g, {x:x0-8, y:y(i)+16, 'text-anchor':'end'}, t, outside-8, note);
+    });
+    s(svg, 'text', {x:right+8, y:y(n-1)+8, style:'font-size:22px;font-weight:600'}, n);
+  }],
+
+  history: ['History', 'Every open thread from the moment it was created until now, with each run marked.', (box, w) => {
+    const list = data.history, names = {working:'Working', active:'Active', snoozed:'Snoozed'};
+    // Rows, with room for a heading wherever a new group starts.
+    let bottom = 18;
+    const ys = list.map((t, i) => { if (t.group !== list[i-1]?.group) bottom += 34; bottom += 24; return bottom-12; });
+    const oldest = Math.max(MIN, ...list.map(t => now-t.created));
+    const bar = el(box, 'div', null, 'bar');
+    for (const [i, text] of ['Thread exists', 'Past run', 'Running now', ...(list.some(t => t.snooze && !t.settled) ? ['Snoozed'] : [])].entries()) {
+      const key = el(bar, 'span'); el(key, 'i', null, 'k'+i); key.append(text);
+    }
+    const ranges = [['1h',60],['6h',360],['24h',1440],['7d',10080],['30d',43200]].map(([n, m]) => [n, m*MIN]).filter(r => r[1] < oldest);
+    ranges.push(['All', oldest*1.02]);
+    const pick = ranges.find(r => r[0] === range) || ranges.at(-1), max = pick[1];
+    const nav = el(bar, 'div');
+    if (ranges.length > 1) for (const r of ranges) {
+      const b = el(nav, 'button', r[0]);
+      b.type = 'button'; b.setAttribute('aria-pressed', r === pick);
+      b.onclick = () => { range = r[0]; draw(); document.querySelector('.bar [aria-pressed=true]').focus(); };
+    }
+    const row = 24, left = Math.min(250, w*.42), right = w-62, h = bottom+26, svg = canvas(box, w, h);
+    // All of history: stretch recent time so a run of minutes shows beside a thread of weeks.
+    const even = pick[0] !== 'All', bend = 2*MIN, part = age => even ? age/max : Math.log1p(age/bend)/Math.log1p(max/bend);
+    const x = at => right-part(now-at)*(right-left);
+    let ticks = scale(w < 520 ? 2 : 6, max).ticks;
+    if (!even) {
+      ticks = [];
+      for (const m of [1,5,15,60,360,1440,10080,43200,129600,525600])
+        if (m*MIN < max && x(now-(ticks.at(-1) ?? 0))-x(now-m*MIN) >= 44) ticks.push(m*MIN);
+    }
+    box.querySelector('p').textContent += even ? ' Lines that reach the left edge began earlier.'
+      : ' Recent time is stretched, so compare lengths by the numbers' + (ranges.length > 1 ? ' or pick a range with an even scale.' : '.');
+    s(svg, 'text', {class:'s', x:w, y:10, 'text-anchor':'end'}, 'Total run');
+    for (const t of [0, ...ticks]) {
+      s(svg, 'path', {class:'grid', d:`M${x(now-t)} 18V${h-22}`});
+      s(svg, 'text', {class:'s n', x:x(now-t), y:h-6, 'text-anchor':'middle'}, t ? '−'+step(t) : 'now');
+    }
+    list.forEach((t, i) => {
+      const y = ys[i], inset = Math.min(t.depth, 3)*18, from = Math.max(left, x(t.created)), to = t.settled ? x(t.settled) : right;
+      if (t.group !== list[i-1]?.group) {
+        const e = s(svg, 'text', {class:'group', x:0, y:y-18}, names[t.group]);
+        s(e, 'tspan', {class:'s'}, '  '+list.filter(o => o.group === t.group && !o.depth).length);
+      }
+      if (t.depth) {
+        // Reach up to the parent row, past any siblings in between.
+        let up = i-1;
+        while (list[up].depth >= t.depth) up--;
+        s(svg, 'path', {class:'elbow', d:`M${inset-12} ${ys[up]+9}V${y}H${inset-4}`});
+      }
+      const boxes = t.runs.map(([a, b]) => {
+        const end = x(b ?? now), width = Math.max(end-Math.max(left, x(a)), b ? 1.5 : 4);
+        return {a, b, x:end-width, width, end};
+      }).filter(r => r.end >= left);
+      const g = mark(svg, t, px => {
+        const at = px == null ? null : (px-svg.getBoundingClientRect().left)*w/svg.getBoundingClientRect().width;
+        const asleep = t.snooze ? [`Snoozed for ${span(now-t.snooze[0])}, since ${stamp(t.snooze[0])}. ` + (t.snooze[1] ? `Wakes ${stamp(t.snooze[1])}, in ${span(t.snooze[1]-now)}` : 'No wake time')] : [];
+        const near = at == null ? null : boxes.map(r => [Math.max(r.x-at, at-r.x-r.width, 0), r]).sort((p, q) => p[0]-q[0])[0];
+        const total = t.recorded ? `${count(t.runs.length, 'run')}, ${span(spent(t))} in total` : 'Earlier runs were not recorded';
+        const life = `Created ${stamp(t.created)}, ${span(now-t.created)} ago` + (t.settled ? `, settled ${stamp(t.settled)}` : '');
+        if (near && near[0] <= 5) {
+          const {a, b} = near[1], n = t.runs.findIndex(r => r[0] === a)+1;
+          return [span((b ?? now)-a), t.title, b ? `Run ${n} of ${t.runs.length}, ${stamp(a)} to ${stamp(b)}` : `Running now, since ${stamp(a)}`, total, life, ...asleep];
+        }
+        return [span(now-t.created)+' old', t.title, ...(t.kind ? [`${t.kind === 'side chat' ? 'Side chat' : 'Subagent'} of “${t.parentTitle ?? 'a deleted thread'}”`] : []), total, life, ...asleep, t.project];
+      });
+      s(g, 'rect', {class:'hit', x:0, y:y-12, width:w, height:row});
+      let note = here(t) + (t.kind ? '  '+t.kind : ''), words;
+      if (t.settled) g.classList.add('old');
+      else if (t.snooze) {
+        g.classList.add('zz');
+        // The words sit on the widest stretch without runs. If none fits, they move beside the title.
+        let a = Math.max(left, x(t.snooze[0])), free = [a, a];
+        for (const r of [...boxes.filter(r => r.end > a), {x:right, end:right}]) {
+          if (r.x-a > free[1]-free[0]) free = [a, r.x];
+          a = Math.max(a, r.end);
+        }
+        words = s(g, 'text', {class:'zz', x:(free[0]+free[1])/2, y:y+4, 'text-anchor':'middle'}, nap(t)+wake(t));
+        const fits = () => words.getComputedTextLength()+24 <= free[1]-free[0];
+        if (!fits()) words.textContent = nap(t);
+        if (!fits()) { words.remove(); words = null; note += '  '+nap(t); }
+      }
+      label(g, {x:inset, y:y+4}, t, left-14-inset, note);
+      if (to > left) s(g, 'path', {class:'life', d:`M${from} ${y}H${to}` + (t.settled ? `M${to} ${y-4}V${y+4}` : '') + (x(t.created) >= left ? `M${from} ${y-4}V${y+4}` : '')});
+      if (t.snooze && !t.settled) s(g, 'path', {class:'nap', d:`M${Math.min(right-1, Math.max(left, x(t.snooze[0])))} ${y}H${right}`});
+      for (const r of boxes) s(g, 'rect', {class:r.b ? 'run' : 'tip', x:Math.max(left, r.x), y:y-(r.b ? 4 : 6), width:r.width, height:r.b ? 8 : 12, rx:Math.min(2, r.width/2)});
+      if (words) {
+        const size = words.getComputedTextLength()+10;
+        s(g, 'rect', {class:'gap', x:words.getAttribute('x')-size/2, y:y-3, width:size, height:6});
+        g.append(words);
+      }
+      s(g, 'text', {class:'n', x:w, y:y+4, 'text-anchor':'end'}, t.recorded || t.running ? span(spent(t)) : '');
+    });
+  }],
+
+  ticks: ['Ticks', '', (box, w) => {
+    const left = Math.min(250, w*.42), right = w-52, unit = UNITS.find(u => longest/u <= (right-left)/5) || 864e5*7;
+    const groups = Map.groupBy(threads, t => t.project), h = threads.length*24+groups.size*30, svg = canvas(box, w, h);
+    box.querySelector('p').textContent = `Threads by project. One tick is ${unit === MIN ? 'a minute' : span(unit)}, and every fifth tick is taller.`;
+    let y = 0;
+    for (const [project, list] of groups) {
+      label(svg, {x:0, y:y+18}, {title:project, current:true}, w-40, `  ${list.length}`);
+      y += 28;
+      for (const t of list) {
+        const g = mark(svg, t), n = Math.floor(t.ms/unit), mid = y+11;
+        s(g, 'rect', {class:'hit', x:0, y, width:w, height:24});
+        label(g, {x:0, y:mid+4}, t, left-14, here(t));
+        let full = '';
+        for (let i = 0; i < n; i++) { const tall = i%5 === 4 ? 8 : 4.5; full += `M${left+i*5+1} ${mid-tall}V${mid+tall}`; }
+        if (full) s(g, 'path', {class:'l', 'stroke-width':2, d:full, style:'stroke-dasharray:none' + (t.status === 'running' ? '' : ';opacity:.5')});
+        // The tick still being filled.
+        s(g, 'path', {class:'l', 'stroke-width':2, opacity:.35, d:`M${left+n*5+1} ${mid-4.5}V${mid+4.5}`, style:'stroke-dasharray:none'});
+        s(g, 'text', {class:'n', x:left+n*5+12, y:mid+4}, span(t.ms));
+        y += 24;
+      }
+      y += 2;
+    }
+  }],
+};
+
+const head = $('header'), subs = threads.filter(t => t.parent).length;
+function stat(n, text) { const e = el(head, 'span', ''); el(e, 'b', n); e.append(' '+text); }
+stat(threads.length, threads.length === 1 ? 'thread running' : 'threads running');
+if (threads.length) stat(span(longest), 'longest');
+if (subs) stat(subs, subs === 1 ? 'is a subagent' : 'are subagents');
+const waiting = threads.filter(t => t.status !== 'running').length;
+if (waiting) stat(waiting, 'waiting (dashed or faint)');
+if (data.idle) stat(data.idle, 'open but idle');
+if (data.unknown) stat(data.unknown, 'with unknown status');
+el(head, 'span', 'at '+new Date(now).toLocaleTimeString('en-GB'), 'at');
+if (data.note) el(head, 'span', data.note);
+
+function draw() {
+  tip.hidden = true;
+  $('main').replaceChildren();
+  if (!threads.length) el($('main'), 'p', 'No Claude Code threads are running on this machine.');
+  for (const key of data.styles) {
+    if (!(key === 'history' ? data.history : threads).length) continue;
+    const [name, text, paint] = views[key], box = el($('main'), 'section');
+    // Names only help when choosing between looks.
+    if (data.styles.length > 3) el(box, 'h2', `${data.styles.indexOf(key)+1}. ${name}`);
+    el(box, 'p', text, 'about');
+    paint(box, box.clientWidth);
+  }
+}
+let last = 0;
+new ResizeObserver(([e]) => {
+  if (!e.contentRect.width || Math.abs(e.contentRect.width-last) < 1) return;
+  last = e.contentRect.width; draw();
+}).observe($('main'));
+
+const table = $('table');
+table.hidden = !threads.length;
+const top_ = el(el(table, 'thead'), 'tr');
+for (const c of ['Running for','Thread','Project','Status','Turn started','Thread open']) el(top_, 'th', c);
+function titleCell(row, t, note) {
+  const cell = el(row, 'td'), title = el(cell, t.link ? 'a' : 'span', t.title);
+  if (t.link) linkTo(title, t);
+  cell.append(note);
+  return cell;
+}
+const body = el(table, 'tbody');
+for (const t of threads) {
+  const r = el(body, 'tr');
+  el(r, 'td', span(t.ms), 'n');
+  titleCell(r, t, (t.parent ? ' (subagent)' : '')+(t.current ? ' (this thread)' : ''));
+  el(r, 'td', t.project); el(r, 'td', t.status);
+  el(r, 'td', clock(t.since), 'n'); el(r, 'td', span(now-t.opened), 'n');
+}
+if (data.history.length) {
+  const wrap = el($('details'), 'div', null, 'scroll'), t2 = el(wrap, 'table');
+  const top2 = el(el(t2, 'thead'), 'tr');
+  for (const c of ['Open thread','Project','Created','Runs','Total run','Now']) el(top2, 'th', c);
+  const rows = el(t2, 'tbody');
+  for (const t of data.history) {
+    const r = el(rows, 'tr');
+    titleCell(r, t, (t.kind ? ` (${t.kind})` : '')+(t.current ? ' (this thread)' : '')).style.paddingLeft = t.depth*18+'px'; el(r, 'td', t.project);
+    el(r, 'td', stamp(t.created), 'n'); el(r, 'td', t.recorded ? t.runs.length : 'not recorded', 'n');
+    el(r, 'td', span(spent(t)), 'n'); el(r, 'td', (t.running ? t.status : t.settled ? 'settled' : t.snooze ? '' : 'idle') + (t.snooze && !t.settled ? (t.running ? ', ' : '')+nap(t)+wake(t) : ''));
+  }
+}
+$('details').hidden = !threads.length && !data.history.length;
+</script>
+</html>
