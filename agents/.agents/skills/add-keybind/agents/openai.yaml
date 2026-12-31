@@ -1,0 +1,4 @@
+interface:
+  display_name: "Add Keybind"
+  short_description: "Bind a macOS shortcut in nix-hosts and switch to it"
+  default_prompt: "Use $add-keybind to bind a shortcut to an app in keybind-launcher."
