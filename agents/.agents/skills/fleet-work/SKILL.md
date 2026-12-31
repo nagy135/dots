@@ -1,6 +1,6 @@
 ---
 name: fleet-work
-description: Work across Viktor's Macs, NixOS hosts and Home Assistant using T3 Code, SSH and Git. Use nix-hosts for fleet configuration and deployments. Covers the sensory-minds Mac relay.
+description: Work across Viktor's Macs, NixOS hosts, the T3OS laptop and Home Assistant using T3 Code, SSH and Git. Use nix-hosts for fleet configuration and deployments. Covers the sensory-minds Mac relay.
 ---
 
 # Fleet work
@@ -20,6 +20,7 @@ explicitly. Leave `/etc/nixos` in place for recovery and runtime files.
 | Raspberry Pi Zero 2 W | `infiniter@nixzero.tail6650cb.ts.net`, then `sudo -i` for deployment | `nixzero` |
 | Hetzner | `root@91.99.204.136` | `hetzner` |
 | Home Assistant Pi 4 | `ssh -p 22222 root@homeassistant.tail6650cb.ts.net` | Managed separately with Home Assistant OS |
+| T3OS laptop `t3os-1` | `ssh t3os-1` or `viktor@t3os-1.tail6650cb.ts.net` | None. Runs T3OS on Ubuntu 26.04 |
 
 The repositories `nagy135/nix-darwin` and `nagy135/nix-server` are deprecated.
 Never edit them or deploy from them. The `nix-darwin` framework remains a
@@ -33,6 +34,26 @@ and checkout the selected backend is using.
 Initiate fleet connections from the Mac. Home Assistant runs the `rpi4-64`
 Home Assistant OS image. Its boot configuration is `/mnt/boot/config.txt`.
 Use the host shell on port `22222` for this device.
+
+## T3OS laptop
+
+`t3os-1` is a Lenovo IdeaPad 710S-13IKB (4 threads, 8 GB RAM) that runs agents
+through Claude Code, Codex and T3 Code. It is not a Nix machine: do not deploy
+`nix-hosts` to it, and install missing tools with `sudo apt-get install -y`.
+`sudo` needs no password. Read `/etc/t3os/AGENTS.md` on the laptop before
+working there and keep repositories in `~/Code`.
+
+- Login works only over SSH with the Sensory Mac's key. The console is locked.
+- The BIOS has not detected the built-in Wi-Fi card since the install on
+  2026-12-31. The laptop is online through a phone with USB tethering, so an
+  unreachable `t3os-1` usually means the phone is disconnected. Ask Viktor to
+  check it. Remove this note once a network adapter or the card works.
+- Keep `nvme_core.default_ps_max_latency_us=0 pcie_aspm=off` in
+  `/etc/default/grub`. The installer found the SSD only after these were added.
+- The T3OS files are in `~/t3os` on the Sensory Mac and the settings in
+  `~/.config/t3os`. Check the laptop with `~/t3os/bin/t3os-doctor t3os-1` and
+  update it as described in `~/t3os/docs/daily-use.md`. Never update with the
+  USB stick, because its installer can erase the disk.
 
 ## Git under sensory-minds
 
