@@ -12,6 +12,8 @@
   --line:var(--chart-1,light-dark(#257de0,#338ced));
   --now:var(--chart-2,light-dark(#0d9488,#2dd4bf));
   --snooze:var(--chart-3,light-dark(#d97706,#fbbf24));
+  --sub:color-mix(in srgb,var(--line) 58%,var(--paper));
+  --subtip:color-mix(in srgb,var(--now) 55%,var(--paper));
   --snooze-ink:color-mix(in srgb,var(--snooze) 72%,var(--ink))}
 *{box-sizing:border-box}
 body{margin:0;color:var(--ink);font:13px/1.45 var(--font-sans,system-ui)}
@@ -46,20 +48,48 @@ text.zz{font-size:11px}
 .gap{fill:var(--paper)}
 .zz text.n{fill:var(--ink)}
 .old text{fill:var(--soft)}
-.old .run{opacity:.45}
 .elbow{stroke:var(--soft);opacity:.6;fill:none}
 text.group{font-size:13px;font-weight:600}
 .run{fill:var(--line)}
 .tip{fill:var(--now)}
+.sub{fill:var(--sub)}
+.subtip{fill:var(--subtip)}
+/* Lengths inside blocks: black or white, whichever reads better on the block's colour. */
+.t text.len{font-size:10px;font-weight:500;pointer-events:none;fill:var(--paper);fill:oklch(from var(--on) clamp(0,(.6 - l)*1000,1) 0 0)}
+.len.on-run{--on:var(--line)}
+.len.on-tip{--on:var(--now)}
+.len.on-sub{--on:var(--sub)}
+.len.on-subtip{--on:var(--subtip)}
+.sky{shape-rendering:crispEdges}
+.hair{stroke:var(--ink);opacity:.35;fill:none;pointer-events:none}
+.fold{cursor:pointer;outline:none}
+.fold rect{fill:transparent;stroke:var(--rule)}
+.fold path{fill:none;stroke:var(--soft);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.fold:hover rect,.fold:focus-visible rect{fill:var(--rule);stroke:var(--soft)}
+.fold:hover path,.fold:focus-visible path{stroke:var(--ink)}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-bottom:10px;font-size:12px;color:var(--soft)}
 .bar i{display:inline-block;width:18px;height:7px;border-radius:2px;margin-right:6px;background:var(--line)}
 .bar .k0{height:1.5px;vertical-align:middle;background:var(--soft)}
 .bar .k2{background:var(--now)}
+.bar .k4{background:var(--sub)}
 .bar .k3{height:3px;vertical-align:middle;background:var(--snooze)}
-.bar div{display:flex;gap:4px;margin-left:auto}
+.bar .tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;width:100%}
+.bar .ranges{display:flex;gap:4px;margin-left:auto}
+.bar label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.bar input[type=checkbox]{margin:0;width:14px;height:14px;accent-color:var(--line);cursor:pointer}
+.bar input[type=range]{-webkit-appearance:none;appearance:none;width:100px;height:16px;margin:0;border-radius:8px;cursor:pointer;
+  background:linear-gradient(var(--rule),var(--rule)) center/100% 4px no-repeat}
+.bar input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border:0;border-radius:50%;background:var(--line)}
+.bar input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--line)}
+.bar input:focus-visible{outline:2px solid var(--line);outline-offset:3px}
+.bar output{min-width:5.5em;color:var(--ink);font-variant-numeric:tabular-nums}
 .bar button{font:inherit;color:var(--soft);background:none;border:1px solid transparent;border-radius:6px;padding:2px 8px;cursor:pointer}
 .bar button:hover{color:var(--ink)}
 .bar button[aria-pressed=true]{color:var(--ink);border-color:var(--rule);font-weight:600}
+.zoom{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.zoom,.zoom a.t{cursor:crosshair}
+.zoom a.t text,.zoom a.t .name{cursor:pointer}
+.pick{fill:var(--now);fill-opacity:.16;stroke:var(--now);pointer-events:none}
 #tip{position:fixed;z-index:2;pointer-events:none;max-width:280px;padding:8px 10px;border:1px solid var(--rule);border-radius:7px;background:var(--popover,var(--paper));color:var(--popover-foreground,var(--ink));font-size:12px;overflow-wrap:anywhere}
 #tip b{display:block;font-size:14px}
 #tip span{display:block}
@@ -87,7 +117,7 @@ function el(parent, tag, text, cls) {
   const e = document.createElement(tag);
   if (text != null) e.textContent = text;
   if (cls) e.className = cls;
-  parent.append(e);
+  parent?.append(e);
   return e;
 }
 function s(parent, tag, attrs, text) {
@@ -107,7 +137,19 @@ const clock = t => new Date(t).toLocaleString('en-GB', {...(now-t > 864e5/2 && {
 // Axis steps can fall between whole minutes.
 const step = ms => ms > MIN && ms%MIN ? `${Math.floor(ms/MIN)}m ${ms%MIN/1000}s` : span(ms);
 const stamp = t => new Date(t).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
-let range = 'All';
+// The history view shows a named range ending now, or a stretch picked by dragging: [from, to].
+let range = '24h', picked = null;
+const earlier = [];
+const DAY = 864e5, hm = (t, sec) => new Date(t).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit', ...(sec && {second:'2-digit'})});
+const day = t => new Date(t).toLocaleDateString('en-GB', {day:'numeric', month:'short'});
+// Round local clock times inside a picked stretch.
+function clockTicks(from, to, most) {
+  const unit = UNITS.find(u => (to-from)/u <= most) || Math.ceil((to-from)/most/DAY)*DAY, d = new Date(from), ticks = [];
+  d.setHours(0, 0, 0, 0);
+  if (unit < DAY) for (let t = +d+Math.ceil((from-d)/unit)*unit; t <= to; t += unit) ticks.push(t);
+  else for (; d <= to; d.setDate(d.getDate()+unit/DAY)) if (d >= from) ticks.push(+d);
+  return ticks.map(t => [t, new Date(t).getHours()+new Date(t).getMinutes()+new Date(t).getSeconds() ? hm(t, unit < MIN) : day(t)]);
+}
 const count = (n, one, many = one+'s') => `${n} ${n === 1 ? one : many}`;
 // Time axis: the longest run plus a little air, with at most `most` round ticks.
 function scale(most, max = Math.max(longest, 30000)*1.04) {
@@ -149,7 +191,75 @@ function linkTo(e, t) {
   e.addEventListener('keydown', k => { if (k.key === 'Enter' && !k.repeat) go(); });
 }
 const href = t => t.link && (framed ? 'https://app.t3.codes' : 't3code:/')+'/threads/'+t.link;
-const spent = t => t.runs.reduce((sum, [a, b]) => sum+(b ?? now)-a, 0);
+const spent = (t, from = 0, to = now) => t.runs.reduce((sum, [a, b]) => sum+Math.max(0, Math.min(b ?? now, to)-Math.max(a, from)), 0);
+// Overlapping stretches count once, so parallel subthreads do not add up to more than the clock.
+function merge(runs) {
+  const out = [];
+  for (const [a, b] of runs.map(([a, b]) => [a, b ?? now]).sort((p, q) => p[0]-q[0]))
+    if (out.length && a <= out.at(-1)[1]) out.at(-1)[1] = Math.max(out.at(-1)[1], b); else out.push([a, b]);
+  return out;
+}
+// What is left of merged stretches once others are taken out.
+function without(runs, holes) {
+  const out = [];
+  for (let [a, b] of runs) {
+    for (const [c, d] of holes) if (d > a && c < b) { if (c > a) out.push([a, c]); a = d; }
+    if (a < b) out.push([a, b]);
+  }
+  return out;
+}
+// Each history row knows the threads below it. They stay folded until asked for.
+const unfolded = new Set();
+function relate(list) {
+const path = [];
+for (const t of list) {
+  path.length = t.depth;
+  t.above = [...path]; t.below = [];
+  for (const p of path) p.below.push(t);
+  path.push(t);
+}
+for (const t of list) {
+  const runs = t.below.flatMap(o => o.runs);
+  // Subthread work shows only where the thread itself was not running.
+  t.subNow = without(merge(runs.filter(r => !r[1])), merge(t.runs));
+  t.sub = without(merge(runs.filter(r => r[1])), merge([...t.runs, ...runs.filter(r => !r[1])]));
+  t.all = {runs:merge([...t.runs, ...runs])};
+}
+return list;
+}
+relate(data.history);
+// Settled threads stay out of the way until the checkbox asks for them. At most MANY families are drawn.
+const MANY = 50;
+let withSettled = false, settled;
+function settledIn(from, to) {
+  settled ??= relate(data.settled.map(t => ({project:'No project', kind:null, snooze:null, recorded:true, running:false, status:'idle', settled:null, link:data.place && `${data.place}/${encodeURIComponent(t.id)}`, ...t, group:'settled'})));
+  const end = t => t.all.runs.at(-1)?.[1] ?? 0;
+  const roots = settled.filter(t => !t.depth && spent(t.all, from, to)).sort((p, q) => end(q)-end(p));
+  return {total:roots.length, list:roots.slice(0, MANY).flatMap(t => [t, ...t.below])};
+}
+// The slider joins finished work across short pauses. Live work stays apart, so it is always visible.
+const JOIN = [0,1,2,5,10,15,30,60,120,240,480];
+let join = 0;
+function blocks(t) {
+  const runs = t.runs.filter(r => r[1]), alone = {joined:[], runs:t.runs, sub:t.sub};
+  if (!join) return alone;
+  const groups = [], live = [...t.subNow, ...t.runs.filter(r => !r[1]).map(r => [r[0], now])];
+  for (const p of [...runs.map(run => ({run, a:run[0], b:run[1]})), ...t.sub.map(sub => ({sub, a:sub[0], b:sub[1]}))].sort((p, q) => p.a-q.a)) {
+    const g = groups.at(-1);
+    if (g && p.a-g.b <= JOIN[join]*MIN && !live.some(([c, d]) => c < p.a && d > g.b)) { g.parts.push(p); g.b = Math.max(g.b, p.b); }
+    else groups.push({a:p.a, b:p.b, parts:[p]});
+  }
+  const one = groups.filter(g => g.parts.length === 1).map(g => g.parts[0]);
+  return {
+    joined: groups.filter(g => g.parts.length > 1).map(g => ({...g, runs:merge(g.parts.map(p => [p.a, p.b])), own:g.parts.filter(p => p.run).length})),
+    runs: [...one.filter(p => p.run).map(p => p.run), ...t.runs.filter(r => !r[1])],
+    sub: one.filter(p => p.sub).map(p => p.sub),
+  };
+}
+const kin = list => {
+  const chats = list.filter(o => o.kind === 'side chat').length, agents = list.length-chats;
+  return [agents && count(agents, 'subagent'), chats && count(chats, 'side chat')].filter(Boolean).join(' and ');
+};
 function mark(svg, t, lines) {
   const g = s(svg, t.link ? 'a' : 'g', {class:'t' + (t.status === 'running' ? '' : ' wait'), tabindex:0, ...(t.link ? {draggable:false} : {role:'img'}),
     'aria-label': lines ? lines().join(', ') : `${t.title}, ${t.status} for ${span(t.ms)}, ${t.project}`});
@@ -175,6 +285,305 @@ function mark(svg, t, lines) {
   return g;
 }
 const canvas = (box, w, h) => s(box, 'svg', {viewBox:`0 0 ${w} ${h}`, height:h, class:'plot'});
+
+// Working counts as [time, threads, subagents], one entry per change.
+const steps = [];
+for (let i = 0, t = 0; data.skyline && i < data.skyline.length; i += 3) steps.push([t += data.skyline[i], data.skyline[i+1], data.skyline[i+2]]);
+// The skyline, the thread rows, or both above each other on the same time axis.
+const timeline = (sky, rows) => (box, w) => {
+    const names = {working:'Working', active:'Active', snoozed:'Snoozed', settled:'Settled'};
+    const oldest = rows ? Math.max(MIN, ...data.history.map(t => now-t.created)) : (now-steps[0][0])/1.03;
+    const ranges = [['1h',60],['6h',360],['24h',1440],['7d',10080],['30d',43200]].map(([n, m]) => [n, m*MIN]).filter(r => r[1] < oldest);
+    ranges.push(['All', oldest*1.02]);
+    const pick = picked ? null : ranges.find(r => r[0] === range) || ranges.at(-1);
+    const [from, to] = picked || [now-pick[1], now], max = to-from;
+    const past = rows && withSettled ? settledIn(from, to) : {total:0, list:[]}, full = rows ? [...data.history, ...past.list] : [];
+    // Rows, with room for a heading wherever a new group starts.
+    const skyTop = 42, skyBase = 142, shift = sky ? 166 : 0;
+    let bottom = shift+18;
+    const list = [], ys = [], heads = [];
+    for (const t of full.filter(t => t.above.every(p => unfolded.has(p.id)))) {
+      if (t.group !== heads.at(-1)?.group) { bottom += 34; heads.push({group:t.group, y:bottom-6}); }
+      if (t.group === 'snoozed' && !unfolded.has(t.group)) continue;
+      bottom += 24; list.push(t); ys.push(bottom-12);
+    }
+    const parents = full.some(t => t.below.length);
+    const bar = el(box, 'div', null, 'bar');
+    for (const [i, text] of [rows && 'Thread exists', 'Thread working', rows && 'Running now', list.some(t => t.snooze && !t.settled) && 'Snoozed', (parents || sky) && 'Subagents working'].entries()) {
+      if (text) { const key = el(bar, 'span'); el(key, 'i', null, 'k'+i); key.append(text); }
+    }
+    const tools = el(bar, 'div', null, 'tools'), join_ = el(tools, 'label', 'Join pauses');
+    const slide = el(join_, 'input'), joinText = el(join_, 'output'), nav = el(tools, 'div', null, 'ranges');
+    if (!rows) join_.remove();
+    else if (data.settled.length) {
+      const label = el(null, 'label'), check = el(label, 'input');
+      check.type = 'checkbox'; check.checked = withSettled; label.append('Settled threads'); nav.before(label);
+      check.onchange = () => { withSettled = check.checked; draw(); document.querySelector('.bar input[type=checkbox]').focus({preventScroll:true}); };
+    }
+    Object.assign(slide, {type:'range', min:0, max:JOIN.length-1, step:1, value:join});
+    const sayJoin = () => { joinText.textContent = join ? 'up to '+span(JOIN[join]*MIN) : 'off'; slide.setAttribute('aria-valuetext', joinText.textContent); };
+    sayJoin();
+    const about = box.querySelector('p'), intro = about.textContent;
+    // Moving the slider repaints only the chart, so the slider itself survives the drag.
+    slide.oninput = () => { join = +slide.value; sayJoin(); tip.hidden = true; box.querySelector('svg').remove(); chart(); };
+    if (picked) {
+      const b = el(nav, 'button', '← Back');
+      b.type = 'button'; b.title = 'Return to the previous range';
+      b.onclick = () => { [range, picked] = earlier.pop(); draw(); document.querySelector('.bar button').focus(); };
+    }
+    if (ranges.length > 1) for (const r of ranges) {
+      const b = el(nav, 'button', r[0]);
+      b.type = 'button'; b.setAttribute('aria-pressed', r === pick);
+      b.onclick = () => { range = r[0]; picked = null; earlier.length = 0; draw(); document.querySelector('.bar [aria-pressed=true]').focus(); };
+    }
+    const chart = () => {
+    // Every row ends with its time including subthreads. Unfolding one adds a column for its own time.
+    const open = t => t.below.length > 0 && unfolded.has(t.id), two = w >= 520 && list.some(open), gutter = parents ? 24 : 0;
+    const row = 24, left = Math.min(250, w*.42), right = w-(two ? 128 : 62), more = past.total-MANY, h = rows ? bottom+26+(more > 0 ? 24 : 0) : skyBase+24, svg = canvas(box, w, h);
+    svg.classList.add('zoom');
+    // All of history: stretch recent time so a run of minutes shows beside a thread of weeks.
+    const even = pick?.[0] !== 'All', bend = 2*MIN, stretch = Math.log1p(max/bend);
+    const x = at => right-(even ? (to-at)/max : Math.log1p((now-at)/bend)/stretch)*(right-left);
+    const timeAt = px => { const p = (right-px)/(right-left); return even ? to-p*max : now-bend*Math.expm1(p*stretch); };
+    // Anything outside the visible stretch is cut at its edge.
+    const X = at => at <= from ? left : at >= to ? right : x(at);
+    const ticks = [];
+    if (!even) {
+      for (const m of [1,5,15,60,360,1440,10080,43200,129600,525600])
+        if (m*MIN < max && x(now-(ticks.at(-1) ?? 0))-x(now-m*MIN) >= 44) ticks.push(m*MIN);
+    }
+    about.textContent = intro + (even ? '' : ' Recent time is stretched.')
+      + (rows ? ` Times on the right ${even ? 'count only this range' : 'are lifetime totals'}${parents ? ' and include subagents and side chats' : ''}.` : '')
+      + ` Drag across ${sky && rows ? 'either part' : 'the chart'} to zoom.`;
+    const caption = s(svg, 'text', {class:'s n', x:w < 520 ? 0 : left, y:10});
+    const say = (a, b) => {
+      const sec = b-a < 10*MIN;
+      caption.textContent = `${day(a)} ${hm(a, sec)} to ${b === now ? 'now' : (day(a) === day(b) ? '' : day(b)+' ')+hm(b, sec)}` + (w < 520 ? '' : ` (${span(b-a)})`);
+    };
+    say(from, to);
+    if (two) s(svg, 'text', {class:'s', x:w-68, y:shift+10, 'text-anchor':'end'}, 'Own run');
+    if (rows) s(svg, 'text', {class:'s', x:w, y:shift+10, 'text-anchor':'end'}, two ? 'With subs' : even ? 'Run in range' : 'Total run');
+    // Clock times on an even scale. The stretched one counts back from now.
+    const times = !even ? [] : to < now ? clockTicks(from, to, w < 520 ? 2 : 6)
+      : [...clockTicks(from, to, w < 520 ? 2 : 6).filter(([at]) => x(at) < right-40), [now, 'now']];
+    // Grid lines run through both parts, with the times written below each.
+    const line = (sky ? `V${skyBase}` : '') + (sky && rows ? `m0 ${shift-skyBase+18}` : '') + (rows ? `V${h-22}` : '');
+    if (even) for (const at of [left, right]) s(svg, 'path', {class:'grid', d:`M${at} ${sky ? skyTop : 18}${line}`});
+    for (const [at, text] of even ? times : [0, ...ticks].map(t => [now-t, t ? '−'+step(t) : 'now'])) {
+      s(svg, 'path', {class:'grid', d:`M${x(at)} ${sky ? skyTop : 18}${line}`});
+      for (const y of [...(sky ? [skyBase+16] : []), ...(rows ? [h-6] : [])]) s(svg, 'text', {class:'s n', x:x(at), y, 'text-anchor':'middle'}, text);
+    }
+    const drawSky = () => {
+      // The busiest moment within each pixel, so short peaks stay visible.
+      const px = [];
+      let k = 0;
+      for (let step = steps.length >> 1; step; step >>= 1) while (k+step < steps.length && steps[k+step][0] <= from) k += step;
+      let peak = [from, ...steps[k].slice(1)];
+      for (let i = left; i < right; i++) {
+        const until = i+1 >= right ? to : timeAt(i+1);
+        let most = steps[k];
+        while (k+1 < steps.length && steps[k+1][0] < until) { k++; if (steps[k][1]+steps[k][2] > most[1]+most[2]) most = steps[k]; }
+        if (most[1]+most[2] > peak[1]+peak[2]) peak = most;
+        px.push(most);
+      }
+      const high = peak[1]+peak[2], most = Math.max(2, high), y = n => skyBase-n/most*(skyBase-skyTop), X1 = i => Math.min(right, left+i+1);
+      const unit = [1,2,5,10,20,50,100].find(u => most/u <= 4) || 200;
+      for (let n = unit; n <= most; n += unit) {
+        s(svg, 'path', {class:'grid', d:`M${left} ${y(n)}H${right}`});
+        s(svg, 'text', {class:'s n', x:left-6, y:y(n)+4, 'text-anchor':'end'}, n);
+      }
+      const area = (low, top) => `M${left} ${y(low(px[0]))}`+px.map((p, i) => `V${y(top(p))}H${X1(i)}`).join('')+px.map((p, i) => `V${y(low(px[px.length-1-i]))}H${Math.max(left, X1(px.length-2-i))}`).join('')+'Z';
+      s(svg, 'path', {class:'sub sky', d:area(p => p[1], p => p[1]+p[2])});
+      s(svg, 'path', {class:'run sky', d:area(() => 0, p => p[1])});
+      s(svg, 'path', {class:'grid', d:`M${left} ${skyBase}H${right}`});
+      const when = t => (max > DAY*1.01 ? day(t)+' ' : '')+hm(t);
+      if (high) {
+        const note = s(svg, 'text', {class:'s n', y:skyTop-8, 'text-anchor':'middle'}, `peak ${high} at ${when(peak[0])}`), half = note.getComputedTextLength()/2;
+        note.setAttribute('x', Math.max(left+half, Math.min(right-half, X(peak[0]))));
+      }
+      const last = steps.at(-1), wide = w >= 520, parts = [count(last[1], 'thread'), count(last[2], 'subagent')];
+      const words = ['working now', ...(wide ? [parts.join(', ')] : parts)];
+      s(svg, 'text', {x:0, y:skyBase-words.length*15-4, style:'font-size:34px;font-weight:600'}, last[1]+last[2]);
+      words.forEach((text, i) => s(svg, 'text', {class:'s', x:0, y:skyBase-(words.length-1-i)*15}, text));
+      const hit = s(svg, 'rect', {class:'hit', x:left, y:skyTop-20, width:right-left, height:skyBase-skyTop+20, tabindex:0, role:'img', style:'outline:none',
+        'aria-label':`${last[1]+last[2]} working now: ${parts.join(', ')}. Peak in this range: ${high} at ${when(peak[0])}. Use the arrow keys to read other times.`});
+      let at = px.length-1;
+      const show = i => {
+        at = Math.max(0, Math.min(px.length-1, i));
+        const p = px[at], r = svg.getBoundingClientRect();
+        point(left+at+.5);
+        tip.replaceChildren();
+        el(tip, 'b', `${p[1]+p[2]} working`);
+        el(tip, 'span', `Around ${when(timeAt(Math.min(right, left+at+.5)))}`);
+        el(tip, 'span', `${count(p[1], 'thread')}, ${count(p[2], 'subagent')}`, 'soft');
+        tip.hidden = false;
+        tip.style.left = Math.max(4, Math.min(r.left+(left+at+14)*r.width/w, innerWidth-tip.offsetWidth-4))+'px';
+        tip.style.top = Math.max(4, r.top+skyTop+10)+'px';
+      };
+      hit.addEventListener('pointermove', e => { const r = svg.getBoundingClientRect(); show(Math.floor((e.clientX-r.left)*w/r.width-left)); });
+      hit.addEventListener('focus', () => { if (hit.matches(':focus-visible')) show(at); });
+      hit.addEventListener('keydown', e => { const by = {ArrowLeft:-1, ArrowRight:1}[e.key]; if (by) { e.preventDefault(); show(at+by*(e.shiftKey ? 20 : 4)); } });
+      hit.addEventListener('pointerleave', () => tip.hidden = true);
+      hit.addEventListener('blur', () => { tip.hidden = true; point(-1); });
+    };
+    if (sky) drawSky();
+    // One hairline through both parts, so a moment above can be followed down to its threads.
+    const hair = s(svg, 'path', {class:'hair', d:''});
+    const point = at => hair.setAttribute('d', at >= left && at <= right ? `M${at} ${sky ? skyTop : 18}V${h-22}` : '');
+    svg.addEventListener('pointermove', e => { const r = svg.getBoundingClientRect(); point((e.clientX-r.left)*w/r.width); });
+    svg.addEventListener('pointerleave', () => point(-1));
+    // Safari would otherwise start dragging the row's link and end the selection.
+    svg.addEventListener('dragstart', e => e.preventDefault());
+    svg.addEventListener('pointerdown', down => {
+      const place = e => { const r = svg.getBoundingClientRect(); return (e.clientX-r.left)*w/r.width; };
+      const start = place(down);
+      if (down.button || !down.isPrimary || start < left-6 || start > right+6) return;
+      const done = new AbortController(), on = (type, run) => window.addEventListener(type, run, {signal:done.signal});
+      const clamp = px => Math.max(left, Math.min(right, px));
+      let shade, next;
+      const stop = () => { done.abort(); shade?.remove(); say(from, to); };
+      on('pointermove', e => {
+        if (e.pointerId !== down.pointerId) return;
+        // A short press still opens the thread under it.
+        if (!shade) {
+          if (Math.abs(place(e)-start) < 4) return;
+          shade = s(svg, 'rect', {class:'pick', y:sky ? skyTop : 18, height:h-22-(sky ? skyTop : 18)});
+          svg.setPointerCapture(down.pointerId);
+        }
+        tip.hidden = true;
+        const [a, b] = [clamp(start), clamp(place(e))].sort((p, q) => p-q);
+        shade.setAttribute('x', a); shade.setAttribute('width', b-a);
+        // Whole minutes, or seconds for short stretches. Never less than a minute.
+        const unit = timeAt(b)-timeAt(a) < 10*MIN ? 1000 : MIN;
+        const end = b >= right ? to : Math.min(to, Math.round(timeAt(b)/unit)*unit);
+        const begin = a <= left ? from : Math.round(timeAt(a)/unit)*unit;
+        next = [Math.min(begin, end-MIN), end];
+        say(...next);
+      });
+      on('pointerup', e => {
+        if (e.pointerId !== down.pointerId) return;
+        stop();
+        if (!shade) return;
+        // The click that ends a drag must not open a thread.
+        const swallow = c => { c.preventDefault(); c.stopPropagation(); };
+        window.addEventListener('click', swallow, true);
+        setTimeout(() => window.removeEventListener('click', swallow, true));
+        earlier.push([range, picked]); picked = next; draw();
+      });
+      on('pointercancel', stop);
+      on('keydown', e => { if (e.key === 'Escape') stop(); });
+    });
+    const foldButton = (id, bx, y, name, of, words) => {
+      const shown = unfolded.has(id), text = `${shown ? 'Hide' : 'Show'} ${name}`;
+      const b = s(svg, 'g', {class:'fold', role:'button', tabindex:0, 'aria-expanded':shown, 'aria-label':text+of, 'data-id':id});
+      s(b, 'title', {}, text);
+      if (words) b.append(words);
+      s(b, 'path', {class:'hit', d:`M${bx-2} ${y-12}h${words ? 28+words.getComputedTextLength() : 24}v24H${bx-2}z`, style:'stroke:none;fill:transparent'});
+      s(b, 'rect', {x:bx+.5, y:y-8.5, width:17, height:17, rx:4});
+      s(b, 'path', {d:shown ? `M${bx+5.5} ${y-1.5}l3.5 3.5l3.5 -3.5` : `M${bx+7.5} ${y-3.5}l3.5 3.5l-3.5 3.5`});
+      const flip = () => {
+        if (shown) unfolded.delete(id); else unfolded.add(id);
+        draw();
+        [...document.querySelectorAll('.fold')].find(f => f.dataset.id === id)?.focus({preventScroll:true});
+      };
+      b.addEventListener('click', flip);
+      b.addEventListener('keydown', k => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); flip(); } });
+    };
+    for (const {group, y} of heads) {
+      const folds = group === 'snoozed', n = group === 'settled' ? past.total : full.filter(o => o.group === group && !o.depth).length;
+      const e = s(svg, 'text', {class:'group', x:folds ? 24 : 0, y}, names[group]);
+      s(e, 'tspan', {class:'s'}, '  '+n);
+      if (folds) foldButton(group, 0, y-4, count(n, 'snoozed thread'), '', e);
+    }
+    if (more > 0) s(svg, 'text', {class:'s', x:gutter, y:bottom+12}, `${more} older ${more === 1 ? 'thread' : 'threads'} not listed. Zoom in to see ${more === 1 ? 'it' : 'them'}.`);
+    list.forEach((t, i) => {
+      const y = ys[i], inset = gutter+Math.min(t.depth, 3)*18, pad = t.depth && t.below.length ? 24 : 0, born = X(t.created), over = t.settled ?? (t.kind === 'subagent' && !t.running && !t.below.some(o => o.running) ? Math.max(t.created, ...t.all.runs.map(r => r[1])) : now), gone = X(over);
+      if (t.depth) {
+        // Reach up to the previous sibling, or to the parent row.
+        let up = i-1;
+        while (list[up].depth > t.depth) up--;
+        s(svg, 'path', {class:'elbow', d:`M${inset-12} ${ys[up]+(list[up].depth < t.depth ? 9 : 0)}V${y}H${inset-4}`});
+      }
+      const shape = blocks(t);
+      const joined = shape.joined.filter(g => spent(g, from, to)).map(g => {
+        const end = X(g.b), width = Math.max(end-X(g.a), 1.5);
+        return {...g, group:g, cls:'run', x:Math.max(left, end-width), width, end};
+      });
+      const boxes = shape.runs.filter(([a, b]) => (b ?? now) >= from && a <= to).map(([a, b]) => {
+        const end = X(b ?? now), width = Math.max(end-X(a), b ? 1.5 : 4);
+        return {a, b, x:Math.max(left, end-width), width, end};
+      });
+      const bands = [...shape.sub.map(r => [...r, 'sub']), ...t.subNow.map(r => [...r, 'subtip'])].filter(([a, b]) => b >= from && a <= to).map(([a, b, cls]) => {
+        const end = X(b), width = Math.max(end-X(a), cls === 'sub' ? 1.5 : 4);
+        return {a, b, cls, x:Math.max(left, end-width), width, end};
+      });
+      const g = mark(svg, t, px => {
+        const at = px == null ? null : (px-svg.getBoundingClientRect().left)*w/svg.getBoundingClientRect().width;
+        const asleep = t.snooze ? [`Snoozed for ${span(now-t.snooze[0])}, since ${stamp(t.snooze[0])}. ` + (t.snooze[1] ? `Wakes ${stamp(t.snooze[1])}, in ${span(t.snooze[1]-now)}` : 'No wake time')] : [];
+        const near = at == null ? null : boxes.map(r => [Math.max(r.x-at, at-r.x-r.width, 0), r]).sort((p, q) => p[0]-q[0])[0];
+        const total = (even ? `${span(spent(t, from, to))} in this range. ` : '') + (t.recorded ? `${count(t.runs.length, 'run')}, ${span(spent(t))} in total` : 'Earlier runs were not recorded');
+        const helped = t.below.length ? [`With ${kin(t.below)}: ${span(spent(t.all, from, to))}${even ? ' in this range' : ''}`] : [];
+        const life = `Created ${stamp(t.created)}, ${span(now-t.created)} ago` + (t.settled ? `, settled ${stamp(t.settled)}` : '');
+        const whole = at == null ? null : joined.find(r => at >= r.x-1 && at <= r.x+r.width+1);
+        if (whole) {
+          const work = spent(whole.group), pause = whole.b-whole.a-work, others = whole.parts.length-whole.own;
+          return [`${span(work)} of work`, t.title, `${stamp(whole.a)} to ${stamp(whole.b)}` + (pause >= 1000 ? `, with ${span(pause)} of pauses` : ''),
+            `Joins ${count(whole.own, 'run')}` + (others ? ` and ${count(others, 'stretch', 'stretches')} of subthread work` : ''), total, ...helped, life, ...asleep];
+        }
+        const spot = at == null ? null : bands.find(r => at >= r.x-2 && at <= r.x+r.width+2);
+        if (near && near[0] <= (spot ? 0 : 5)) {
+          const {a, b} = near[1], n = t.runs.findIndex(r => r[0] === a)+1;
+          return [span((b ?? now)-a), t.title, b ? `Run ${n} of ${t.runs.length}, ${stamp(a)} to ${stamp(b)}` : `Running now, since ${stamp(a)}`, total, ...helped, life, ...asleep];
+        }
+        if (spot) {
+          // A band can be narrower than the pointer, so look a few pixels either side.
+          const early = timeAt(Math.max(spot.x, at-2)), late = timeAt(Math.min(spot.x+spot.width, at+2));
+          const busy = t.below.filter(o => o.runs.some(([a, b]) => a <= late && (b ?? now) >= early));
+          if (busy.length) return [`${kin(busy)} working`, t.title, `At ${stamp(Math.min(now, timeAt(at)))}, while this thread waited`,
+            ...busy.slice(0, 5).map(o => '· '+o.title), ...(busy.length > 5 ? [`and ${busy.length-5} more`] : []), ...helped];
+        }
+        return [span(now-t.created)+' old', t.title, ...(t.kind ? [`${t.kind === 'side chat' ? 'Side chat' : 'Subagent'} of “${t.parentTitle ?? 'a deleted thread'}”`] : []), total, ...helped, life, ...asleep, t.project];
+      });
+      s(g, 'rect', {class:'hit', x:0, y:y-12, width:w, height:row});
+      s(g, 'rect', {class:'hit name', x:0, y:y-12, width:left-6, height:row});
+      let note = here(t) + (t.kind === 'side chat' ? '  side chat' : '') + (t.below.length ? `  ${t.below.length}` : ''), words;
+      if (t.settled || t.group === 'settled') g.classList.add('old');
+      else if (t.snooze) {
+        g.classList.add('zz');
+        // The words sit on the widest stretch without runs. If none fits, they move beside the title.
+        let a = X(t.snooze[0]), free = [a, a];
+        for (const r of [...[...joined, ...boxes, ...bands].filter(r => r.end > a).sort((p, q) => p.x-q.x), {x:right, end:right}]) {
+          if (r.x-a > free[1]-free[0]) free = [a, r.x];
+          a = Math.max(a, r.end);
+        }
+        words = s(g, 'text', {class:'zz', x:(free[0]+free[1])/2, y:y+4, 'text-anchor':'middle'}, nap(t)+wake(t));
+        const fits = () => words.getComputedTextLength()+24 <= free[1]-free[0];
+        if (!fits()) words.textContent = nap(t);
+        if (!fits()) { words.remove(); words = null; note += '  '+nap(t); }
+      }
+      label(g, {x:inset+pad, y:y+4}, t, left-14-inset-pad, note);
+      if (t.created <= to && over >= from) s(g, 'path', {class:'life', d:`M${born} ${y}H${gone}` + (t.settled <= to && t.settled ? `M${gone} ${y-4}V${y+4}` : '') + (t.created >= from ? `M${born} ${y-4}V${y+4}` : '')});
+      if (t.snooze && !t.settled && t.snooze[0] <= to) s(g, 'path', {class:'nap', d:`M${Math.min(right-1, X(t.snooze[0]))} ${y}H${right}`});
+      for (const r of [...joined, ...bands]) s(g, 'rect', {class:r.group ? 'run joined' : r.cls, x:r.x, y:y-7, width:r.width, height:14, rx:Math.min(2, r.width/2)});
+      for (const r of boxes) s(g, 'rect', {class:r.b ? 'run' : 'tip', x:r.x, y:y-7, width:r.width, height:14, rx:Math.min(2, r.width/2)});
+      // The length goes inside a block with room for it. A block cut by the range shows the visible part.
+      for (const r of [...joined, ...bands, ...boxes]) if (r.width >= 16) {
+        const e = s(g, 'text', {class:`len on-${r.cls ?? (r.b ? 'run' : 'tip')}`, x:r.x+r.width/2, y:y+3.5, 'text-anchor':'middle'}, span(r.group ? spent(r.group, from, to) : Math.min(r.b ?? now, to)-Math.max(r.a, from)));
+        if (e.getComputedTextLength()+4 > r.width) e.remove();
+      }
+      if (words) {
+        const size = words.getComputedTextLength()+10;
+        s(g, 'rect', {class:'gap', x:words.getAttribute('x')-size/2, y:y-3, width:size, height:6});
+        g.append(words);
+      }
+      const own = spent(t, from, to), sum = spent(t.all, from, to);
+      if (two && open(t)) s(g, 'text', {class:'n own', x:w-68, y:y+4, 'text-anchor':'end'}, !t.recorded && !t.running ? '' : own ? span(own) : '–');
+      s(g, 'text', {class:'n sum', x:w, y:y+4, 'text-anchor':'end'}, !t.recorded && !t.running && !sum ? '' : sum ? span(sum) : '–');
+      if (t.below.length) foldButton(t.id, inset+pad-24, y, kin(t.below), ` of ${t.title}`);
+    });
+    };
+    chart();
+};
 
 const views = {
   lanes: ['Lanes', 'One line per thread, longest first. Every line starts at zero, so lengths compare directly.', (box, w) => {
@@ -301,98 +710,10 @@ const views = {
     s(svg, 'text', {x:right+8, y:y(n-1)+8, style:'font-size:22px;font-weight:600'}, n);
   }],
 
-  history: ['History', 'Every open thread from the moment it was created until now, with each run marked.', (box, w) => {
-    const list = data.history, names = {working:'Working', active:'Active', snoozed:'Snoozed'};
-    // Rows, with room for a heading wherever a new group starts.
-    let bottom = 18;
-    const ys = list.map((t, i) => { if (t.group !== list[i-1]?.group) bottom += 34; bottom += 24; return bottom-12; });
-    const oldest = Math.max(MIN, ...list.map(t => now-t.created));
-    const bar = el(box, 'div', null, 'bar');
-    for (const [i, text] of ['Thread exists', 'Past run', 'Running now', ...(list.some(t => t.snooze && !t.settled) ? ['Snoozed'] : [])].entries()) {
-      const key = el(bar, 'span'); el(key, 'i', null, 'k'+i); key.append(text);
-    }
-    const ranges = [['1h',60],['6h',360],['24h',1440],['7d',10080],['30d',43200]].map(([n, m]) => [n, m*MIN]).filter(r => r[1] < oldest);
-    ranges.push(['All', oldest*1.02]);
-    const pick = ranges.find(r => r[0] === range) || ranges.at(-1), max = pick[1];
-    const nav = el(bar, 'div');
-    if (ranges.length > 1) for (const r of ranges) {
-      const b = el(nav, 'button', r[0]);
-      b.type = 'button'; b.setAttribute('aria-pressed', r === pick);
-      b.onclick = () => { range = r[0]; draw(); document.querySelector('.bar [aria-pressed=true]').focus(); };
-    }
-    const row = 24, left = Math.min(250, w*.42), right = w-62, h = bottom+26, svg = canvas(box, w, h);
-    // All of history: stretch recent time so a run of minutes shows beside a thread of weeks.
-    const even = pick[0] !== 'All', bend = 2*MIN, part = age => even ? age/max : Math.log1p(age/bend)/Math.log1p(max/bend);
-    const x = at => right-part(now-at)*(right-left);
-    let ticks = scale(w < 520 ? 2 : 6, max).ticks;
-    if (!even) {
-      ticks = [];
-      for (const m of [1,5,15,60,360,1440,10080,43200,129600,525600])
-        if (m*MIN < max && x(now-(ticks.at(-1) ?? 0))-x(now-m*MIN) >= 44) ticks.push(m*MIN);
-    }
-    box.querySelector('p').textContent += even ? ' Lines that reach the left edge began earlier.'
-      : ' Recent time is stretched, so compare lengths by the numbers' + (ranges.length > 1 ? ' or pick a range with an even scale.' : '.');
-    s(svg, 'text', {class:'s', x:w, y:10, 'text-anchor':'end'}, 'Total run');
-    for (const t of [0, ...ticks]) {
-      s(svg, 'path', {class:'grid', d:`M${x(now-t)} 18V${h-22}`});
-      s(svg, 'text', {class:'s n', x:x(now-t), y:h-6, 'text-anchor':'middle'}, t ? '−'+step(t) : 'now');
-    }
-    list.forEach((t, i) => {
-      const y = ys[i], inset = Math.min(t.depth, 3)*18, from = Math.max(left, x(t.created)), to = t.settled ? x(t.settled) : right;
-      if (t.group !== list[i-1]?.group) {
-        const e = s(svg, 'text', {class:'group', x:0, y:y-18}, names[t.group]);
-        s(e, 'tspan', {class:'s'}, '  '+list.filter(o => o.group === t.group && !o.depth).length);
-      }
-      if (t.depth) {
-        // Reach up to the parent row, past any siblings in between.
-        let up = i-1;
-        while (list[up].depth >= t.depth) up--;
-        s(svg, 'path', {class:'elbow', d:`M${inset-12} ${ys[up]+9}V${y}H${inset-4}`});
-      }
-      const boxes = t.runs.map(([a, b]) => {
-        const end = x(b ?? now), width = Math.max(end-Math.max(left, x(a)), b ? 1.5 : 4);
-        return {a, b, x:end-width, width, end};
-      }).filter(r => r.end >= left);
-      const g = mark(svg, t, px => {
-        const at = px == null ? null : (px-svg.getBoundingClientRect().left)*w/svg.getBoundingClientRect().width;
-        const asleep = t.snooze ? [`Snoozed for ${span(now-t.snooze[0])}, since ${stamp(t.snooze[0])}. ` + (t.snooze[1] ? `Wakes ${stamp(t.snooze[1])}, in ${span(t.snooze[1]-now)}` : 'No wake time')] : [];
-        const near = at == null ? null : boxes.map(r => [Math.max(r.x-at, at-r.x-r.width, 0), r]).sort((p, q) => p[0]-q[0])[0];
-        const total = t.recorded ? `${count(t.runs.length, 'run')}, ${span(spent(t))} in total` : 'Earlier runs were not recorded';
-        const life = `Created ${stamp(t.created)}, ${span(now-t.created)} ago` + (t.settled ? `, settled ${stamp(t.settled)}` : '');
-        if (near && near[0] <= 5) {
-          const {a, b} = near[1], n = t.runs.findIndex(r => r[0] === a)+1;
-          return [span((b ?? now)-a), t.title, b ? `Run ${n} of ${t.runs.length}, ${stamp(a)} to ${stamp(b)}` : `Running now, since ${stamp(a)}`, total, life, ...asleep];
-        }
-        return [span(now-t.created)+' old', t.title, ...(t.kind ? [`${t.kind === 'side chat' ? 'Side chat' : 'Subagent'} of “${t.parentTitle ?? 'a deleted thread'}”`] : []), total, life, ...asleep, t.project];
-      });
-      s(g, 'rect', {class:'hit', x:0, y:y-12, width:w, height:row});
-      let note = here(t) + (t.kind ? '  '+t.kind : ''), words;
-      if (t.settled) g.classList.add('old');
-      else if (t.snooze) {
-        g.classList.add('zz');
-        // The words sit on the widest stretch without runs. If none fits, they move beside the title.
-        let a = Math.max(left, x(t.snooze[0])), free = [a, a];
-        for (const r of [...boxes.filter(r => r.end > a), {x:right, end:right}]) {
-          if (r.x-a > free[1]-free[0]) free = [a, r.x];
-          a = Math.max(a, r.end);
-        }
-        words = s(g, 'text', {class:'zz', x:(free[0]+free[1])/2, y:y+4, 'text-anchor':'middle'}, nap(t)+wake(t));
-        const fits = () => words.getComputedTextLength()+24 <= free[1]-free[0];
-        if (!fits()) words.textContent = nap(t);
-        if (!fits()) { words.remove(); words = null; note += '  '+nap(t); }
-      }
-      label(g, {x:inset, y:y+4}, t, left-14-inset, note);
-      if (to > left) s(g, 'path', {class:'life', d:`M${from} ${y}H${to}` + (t.settled ? `M${to} ${y-4}V${y+4}` : '') + (x(t.created) >= left ? `M${from} ${y-4}V${y+4}` : '')});
-      if (t.snooze && !t.settled) s(g, 'path', {class:'nap', d:`M${Math.min(right-1, Math.max(left, x(t.snooze[0])))} ${y}H${right}`});
-      for (const r of boxes) s(g, 'rect', {class:r.b ? 'run' : 'tip', x:Math.max(left, r.x), y:y-(r.b ? 4 : 6), width:r.width, height:r.b ? 8 : 12, rx:Math.min(2, r.width/2)});
-      if (words) {
-        const size = words.getComputedTextLength()+10;
-        s(g, 'rect', {class:'gap', x:words.getAttribute('x')-size/2, y:y-3, width:size, height:6});
-        g.append(words);
-      }
-      s(g, 'text', {class:'n', x:w, y:y+4, 'text-anchor':'end'}, t.recorded || t.running ? span(spent(t)) : '');
-    });
-  }],
+  skyline: ['Skyline', 'How many threads and subagents were working at each moment, including threads settled since.', timeline(true, false)],
+  history: ['History', 'Every open thread from the moment it was created until now, with each run marked.', timeline(false, true)],
+  // Both together: one time axis, one zoom.
+  timeline: ['Timeline', 'Above: how many were working, including threads settled since. Below: every open thread, with each run marked.', timeline(true, true)],
 
   ticks: ['Ticks', '', (box, w) => {
     const left = Math.min(250, w*.42), right = w-52, unit = UNITS.find(u => longest/u <= (right-left)/5) || 864e5*7;
@@ -421,7 +742,7 @@ const views = {
 
 const head = $('header'), subs = threads.filter(t => t.parent).length;
 function stat(n, text) { const e = el(head, 'span', ''); el(e, 'b', n); e.append(' '+text); }
-stat(threads.length, threads.length === 1 ? 'thread running' : 'threads running');
+stat(threads.length, 'working');
 if (threads.length) stat(span(longest), 'longest');
 if (subs) stat(subs, subs === 1 ? 'is a subagent' : 'are subagents');
 const waiting = threads.filter(t => t.status !== 'running').length;
@@ -434,19 +755,24 @@ if (data.note) el(head, 'span', data.note);
 function draw() {
   tip.hidden = true;
   $('main').replaceChildren();
-  if (!threads.length) el($('main'), 'p', 'No Claude Code threads are running on this machine.');
-  for (const key of data.styles) {
-    if (!(key === 'history' ? data.history : threads).length) continue;
+  if (!threads.length) el($('main'), 'p', 'No Claude Code threads are working on this machine.');
+  const shown = data.styles.filter(key => (key === 'history' ? data.history : key === 'skyline' ? steps : threads).length);
+  if (shown.includes('history') && shown.includes('skyline')) {
+    const [first, second] = ['history', 'skyline'].map(key => shown.indexOf(key)).sort((p, q) => p-q);
+    shown[first] = 'timeline'; shown.splice(second, 1);
+  }
+  for (const key of shown) {
     const [name, text, paint] = views[key], box = el($('main'), 'section');
     // Names only help when choosing between looks.
-    if (data.styles.length > 3) el(box, 'h2', `${data.styles.indexOf(key)+1}. ${name}`);
+    if (shown.length > 2) el(box, 'h2', `${shown.indexOf(key)+1}. ${name}`);
     el(box, 'p', text, 'about');
     paint(box, box.clientWidth);
   }
 }
 let last = 0;
 new ResizeObserver(([e]) => {
-  if (!e.contentRect.width || Math.abs(e.contentRect.width-last) < 1) return;
+  // A page that is still opening can be a pixel wide for a moment.
+  if (e.contentRect.width < 120 || Math.abs(e.contentRect.width-last) < 1) return;
   last = e.contentRect.width; draw();
 }).observe($('main'));
 
@@ -471,13 +797,13 @@ for (const t of threads) {
 if (data.history.length) {
   const wrap = el($('details'), 'div', null, 'scroll'), t2 = el(wrap, 'table');
   const top2 = el(el(t2, 'thead'), 'tr');
-  for (const c of ['Open thread','Project','Created','Runs','Total run','Now']) el(top2, 'th', c);
+  for (const c of ['Open thread','Project','Created','Runs','Own run','With subthreads','Now']) el(top2, 'th', c);
   const rows = el(t2, 'tbody');
   for (const t of data.history) {
     const r = el(rows, 'tr');
     titleCell(r, t, (t.kind ? ` (${t.kind})` : '')+(t.current ? ' (this thread)' : '')).style.paddingLeft = t.depth*18+'px'; el(r, 'td', t.project);
     el(r, 'td', stamp(t.created), 'n'); el(r, 'td', t.recorded ? t.runs.length : 'not recorded', 'n');
-    el(r, 'td', span(spent(t)), 'n'); el(r, 'td', (t.running ? t.status : t.settled ? 'settled' : t.snooze ? '' : 'idle') + (t.snooze && !t.settled ? (t.running ? ', ' : '')+nap(t)+wake(t) : ''));
+    el(r, 'td', span(spent(t)), 'n'); el(r, 'td', t.below.length ? span(spent(t.all)) : '', 'n'); el(r, 'td', (t.running ? t.status : t.settled ? 'settled' : t.snooze ? '' : t.kind === 'subagent' ? 'finished' : 'idle') + (t.snooze && !t.settled ? (t.running ? ', ' : '')+nap(t)+wake(t) : ''));
   }
 }
 $('details').hidden = !threads.length && !data.history.length;
