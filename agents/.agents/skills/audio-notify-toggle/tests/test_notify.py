@@ -84,8 +84,10 @@ class NotificationTests(unittest.TestCase):
             INSERT INTO projection_projects VALUES ('p1','Audio'), ('p2','Other');
             UPDATE orchestration_v2_projection_threads SET payload_json = json_set(payload_json, '$.projectId', 'p1');
         """)
+        (Path.home() / '.t3/userdata/environment-id').write_text('mac-1\n')
         self.send()
         sent = json.loads(self.post.call_args.args[0].data)
+        self.assertEqual(sent['environmentId'], 'mac-1')
         self.assertEqual((sent['projectId'], sent['projectName'], sent['text']), ('p1', 'Audio', 'Done'))
 
     def test_native_project_omits_parent_directories(self):
@@ -96,6 +98,7 @@ class NotificationTests(unittest.TestCase):
         sent = json.loads(self.post.call_args.args[0].data)
         self.assertEqual(sent['projectName'], 'audio')
         self.assertNotIn('projectId', sent)
+        self.assertNotIn('environmentId', sent)
 
     def test_auto_rechecks_app_before_send(self):
         self.marker.touch()

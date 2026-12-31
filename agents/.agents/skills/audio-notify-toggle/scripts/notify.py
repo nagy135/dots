@@ -163,6 +163,18 @@ def project_metadata(thread_id):
         return {}
 
 
+def environment_metadata():
+    """The T3 environment lets listeners link back to the thread."""
+    if not os.environ.get('T3CODE_THREAD_ID'):
+        return {}
+    home = Path(os.environ.get('T3CODE_HOME') or Path.home() / '.t3')
+    try:
+        environment = (home / 'userdata/environment-id').read_text(encoding='utf-8').strip()
+    except (OSError, ValueError):
+        return {}
+    return {'environmentId': environment} if re.fullmatch(r'[a-zA-Z0-9._:-]{1,128}', environment) else {}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -223,6 +235,7 @@ def main():
         payload = {'text': args.text, 'ttlSeconds': args.ttl}
         payload.update(threadId=args.thread_id, threadTitle=args.thread_title.strip())
         payload.update(project_metadata(args.thread_id))
+        payload.update(environment_metadata())
         if args.device: payload['deviceId'] = args.device
         result = api('/v1/messages', payload, key)
         deadline = time.monotonic() + max(0, args.wait)
