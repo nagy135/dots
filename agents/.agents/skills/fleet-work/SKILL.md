@@ -107,5 +107,5 @@ as cleanup. Report any such changes still present at the end of the turn.
 ## Skill copies
 
 Edit `~/.dots/agents/.agents/skills/fleet-work`. Follow `~/.dots/AGENTS.md`
-to publish and synchronize the Mac and nixpi. Verify both Claude and Codex
-resolve the updated skill through `~/.agents/skills/fleet-work`.
+to publish and synchronize the Mac, nixpi and t3os-1. Verify Claude and Codex
+resolve the updated skill through `~/.agents/skills/fleet-work` on each host.

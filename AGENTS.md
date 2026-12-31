@@ -2,8 +2,9 @@
 
 Shared skill sources live in `agents/.agents/skills`. Commit and push changes
 to `master` on `origin` (`git@github.com:nagy135/dots.git`) before updating
-remote checkouts. This repository uses the provider directly; no Git relay is
-needed for these checkouts.
+remote checkouts. Deliver shared skill changes to the Mac, nixpi and t3os-1
+in the same task. Use GitHub directly from each host. Run remote commands
+from the Mac and report any host you could not verify.
 
 ## Mac
 
@@ -21,8 +22,9 @@ branch, working tree, and fetch/push URLs; preserve unrelated changes. Pull:
 git -C /home/infiniter/.dots pull --ff-only origin master
 ```
 
-The `commit-push-deploy` skill uses these links. Create missing links only;
-inspect existing paths rather than replacing them:
+For a new skill, substitute its directory name for `commit-push-deploy`
+in this example. Create missing links only and inspect existing paths
+before making changes. See the separate `fleet-work` copy below.
 
 ```sh
 mkdir -p /home/infiniter/.agents/skills /home/infiniter/.claude/skills /home/infiniter/.codex/skills
@@ -31,13 +33,40 @@ ln -s /home/infiniter/.agents/skills/commit-push-deploy /home/infiniter/.claude/
 ln -s /home/infiniter/.agents/skills/commit-push-deploy /home/infiniter/.codex/skills/commit-push-deploy
 ```
 
+## t3os-1
+
+Read `/etc/t3os/AGENTS.md` on the laptop first. For initial setup and every
+subsequent skill delivery, run this from the Mac checkout after pushing:
+
+```sh
+ssh t3os-1 'cat /etc/t3os/AGENTS.md'
+git show HEAD:agents/sync-t3os-skills.sh | ssh t3os-1 'bash -s'
+```
+
+The script runs as `viktor`. It clones or fast-forwards `~/Code/dots` on
+`master` over HTTPS and links `~/.dots` to it. Each tracked
+`agents/.agents/skills/<name>/SKILL.md` gets a directory link under
+`~/.agents/skills` and matching links under `~/.claude/skills` and
+`~/.codex/skills`. It checks each installed file against Git. Keep provider
+directories intact, including Claude's `synced` and Codex's `.system`.
+Inspect conflicts or local edits before retrying. Review obsolete links
+manually after a rename or removal.
+
+External skills have dedicated HTTPS checkouts under `~/Code/skill-sources`.
+The script uses the commit recorded in dots for `glab` and the published
+branches for `auto-blog`, `toggl-tracker` and `user-ui-request` because
+their links in dots point to Mac paths. Add any new external source explicitly
+to the script. Keep credentials and app data on their original hosts.
+Skills that require Mac apps still need to run those steps on the Mac.
+
 ## Verification
 
 These are static skill files: no build, Nix activation, service restart, or HTTP
 health check is required. Verify the published commit with `git rev-parse HEAD`
 and `git ls-remote origin refs/heads/master`. Check that both installed skill
-paths resolve to the checkout and compare `SKILL.md` and `agents/openai.yaml`
-with the committed source using `cmp`. For this manual-only skill, verify
+paths on each host resolve to the expected source and compare `SKILL.md`
+and `agents/openai.yaml` (when present) with Git using `cmp`. For the
+manual-only `commit-push-deploy` skill, verify
 `disable-model-invocation: true` in `SKILL.md` and
 `allow_implicit_invocation: false` in `agents/openai.yaml`. A fresh agent session
 is needed to verify discovery behavior; file checks alone do not prove that an
@@ -56,7 +85,7 @@ commands in that repository's `AGENTS.md`.
 On nixpi, `~/.agents/skills/fleet-work` is a separate copy. Before pulling,
 compare it with `~/.dots/agents/.agents/skills/fleet-work` and preserve any
 local edits. After pulling, synchronize `SKILL.md` and `agents/openai.yaml`
-and verify both files through the Codex and Claude skill links on both hosts.
+and verify both files through the Codex and Claude skill links on all three hosts.
 
 # Global agent instructions
 
