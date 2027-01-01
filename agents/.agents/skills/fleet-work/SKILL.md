@@ -55,6 +55,14 @@ working there and keep repositories in `~/Code`.
   update it as described in `~/t3os/docs/daily-use.md`. Never update with the
   USB stick, because its installer can erase the disk.
 
+## New machines
+
+Every new Linux machine that runs agents gets the same setup as the others by
+default: the shared skills, Viktor's global instructions for Claude and Codex,
+and audio notifications turned on. Viktor decided this on 2027-01-01. Follow
+"New machines" in `~/.dots/AGENTS.md` as part of adding the machine and add it
+to the device table above.
+
 ## Git under sensory-minds
 
 A worker checkout under `~/services/sensory-minds` uses the Macbook relay

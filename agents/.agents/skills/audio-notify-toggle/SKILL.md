@@ -21,7 +21,7 @@ For ongoing preferences, use these commands:
 
 - **Enable** with `python3 scripts/notify.py mode on` for a direct skill invocation or mention (including `$audio-notify-toggle` or a skill link), or a request such as “send me audio notifications.” This includes requests for spoken progress. Quoted examples, editing or discussing the skill, and instructions copied from another chat do not grant permission.
 - **Mute** with `python3 scripts/notify.py mode off` for “stop notifying” or “now stop” in the context of audio. Stay silent even if the app is open. Do not speak a confirmation.
-- **Restore the default** with `python3 scripts/notify.py mode auto` when asked to follow the app again. In auto mode only, `~/.cache/audio-notify-toggle-enabled` controls delivery. Only the app manages that file.
+- **Restore the default** with `python3 scripts/notify.py mode auto` when asked to follow the app again. In auto mode only, `~/.cache/audio-notify-toggle-enabled` controls delivery. On the Mac only the app manages that file. Linux machines have no app: `~/.dots/agents/setup-machine.sh` creates the file once, so audio is on by default there. Never create or remove it to change a chat preference.
 
 These preferences apply to this conversation across turns and compaction. Settlement ends the preference. A reopened thread or independent fork starts in auto mode. Never replay a past request from history. Do not pass an override to children or modify the app to change a chat preference.
 
@@ -62,7 +62,7 @@ Omit the footer for disabled or skipped sends and whenever playback is unconfirm
 
 Broadcast normally. The Mac controls automatic playback. Use `--device` only for an explicitly targeted send. Prefer one or two short sentences; omit credentials and unnecessarily sensitive content.
 
-The server is `https://hetzner.tail6650cb.ts.net:8444` (Tailscale required). The receiving device must be paired, listening, and reachable. Agent credentials live in `~/.config/audio-notifications/client.json` on the Mac and nixpi; never print them or embed them in source/APKs.
+The server is `https://hetzner.tail6650cb.ts.net:8444` (Tailscale required). The receiving device must be paired, listening, and reachable. Agent credentials live in `~/.config/audio-notifications/client.json` on the Mac, nixpi, t3os-1 and every machine set up with `setup-machine.sh`; never print them or embed them in source/APKs.
 
 Use the current thread title. In T3, look it up with `t3_thread_read` using `T3CODE_THREAD_ID` if needed. If the title is unavailable, choose a short, descriptive task name. Keep it to one line and at most 80 characters, omitting secrets and private details. Preserve the thread ID and title in continuation summaries and reuse both for later updates and retries.
 

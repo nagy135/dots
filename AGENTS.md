@@ -56,8 +56,31 @@ External skills have dedicated HTTPS checkouts under `~/Code/skill-sources`.
 The script uses the commit recorded in dots for `glab` and the published
 branches for `auto-blog`, `toggl-tracker` and `user-ui-request` because
 their links in dots point to Mac paths. Add any new external source explicitly
-to the script. Keep credentials and app data on their original hosts.
+to the script. Keep credentials and app data on their original hosts, except
+the audio credentials that `agents/setup-machine.sh` installs.
 Skills that require Mac apps still need to run those steps on the Mac.
+
+## New machines
+
+Viktor decided on 2027-01-01 that every new Linux machine that runs agents gets
+the global instructions and audio notifications by default. After its dots
+checkout is at `~/.dots` and its skills are linked, run this once from the Mac.
+`sync-t3os-skills.sh` accepts only t3os-1, so extend its host check first:
+
+```sh
+~/.dots/agents/setup-machine.sh <ssh-host>
+```
+
+The script links `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md` to the shared
+instructions and copies `~/.config/audio-notifications/client.json` from the
+Mac with mode 600. It also creates `~/.cache/audio-notify-toggle-enabled`.
+Linux has no Audio Notifications app to manage that marker, so it stays and
+every conversation starts with audio on. To turn the default off on a machine,
+delete its marker. The credentials are the producer token, which can also
+manage paired devices, so install them only on Viktor's own machines.
+
+t3os-1 was set up this way. nixpi was set up earlier and has no marker, so
+audio there starts off.
 
 ## Verification
 
