@@ -1,0 +1,4 @@
+interface:
+  display_name: "Show in Terminal"
+  short_description: "Open a Rex tab and offer a shortcut to it on the Mac"
+  default_prompt: "Use $show-in-terminal to show me the current project's Git status in Rex."
