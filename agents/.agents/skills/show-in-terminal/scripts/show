@@ -2,16 +2,17 @@
 """Start a Rex tab and offer to reveal it with user-ui-request."""
 
 import argparse
+import fcntl
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import time
 
 REX = Path("/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex")
 ASK = Path(__file__).resolve().parents[2] / "user-ui-request/scripts/ask"
+SESSION = "show-in-terminal"
 
 
 def rex(*args, command=()):
@@ -21,14 +22,14 @@ def rex(*args, command=()):
     return json.loads(subprocess.check_output(argv, text=True))
 
 
-def create_tab(session, title, cwd, command, keep_open):
-    matches = [s["session_id"] for s in rex("ls")["sessions"] if s["label"] == session]
+def create_tab(title, cwd, command, keep_open):
+    matches = [s["session_id"] for s in rex("ls")["sessions"] if s["label"] == SESSION]
     if len(matches) > 1:
-        sys.exit(f"Multiple Rex sessions named {session!r}. Choose a unique --session.")
+        sys.exit(f"Multiple Rex sessions named {SESSION!r}. Rename the duplicates first.")
     if matches:
         args = ["window", "new", "-s", matches[0], title, "--focus=false"]
     else:
-        args = ["new", session, "--window", title]
+        args = ["new", SESSION, "--window", title]
     args.extend(["-c", str(cwd)])
     if command and keep_open:
         args.append("--keep-open")
@@ -58,7 +59,6 @@ def main():
     parser.add_argument("--title", required=True)
     parser.add_argument("--project", help="project name displayed in the popup")
     parser.add_argument("--cwd", type=Path, default=Path.cwd())
-    parser.add_argument("--session", help="exact Rex session name to reuse or create")
     parser.add_argument("--close-on-exit", action="store_true")
     parser.add_argument("command", nargs=argparse.REMAINDER, help="-- PROGRAM [ARG ...]")
     args = parser.parse_args()
@@ -68,10 +68,8 @@ def main():
     if not cwd.is_dir():
         parser.error(f"No such directory: {cwd}")
     project = args.project or cwd.name or "Mac"
-    # Match the session names used by the Mac's Rex directory picker.
-    session = args.session or re.sub(r"[.: ]", "_", cwd.name or "Mac")
-    if any(not s.strip() or s.startswith("-") for s in (session, args.title)):
-        parser.error("Use a nonempty session and title without a leading dash.")
+    if not args.title.strip() or args.title.startswith("-"):
+        parser.error("Use a nonempty title without a leading dash.")
     command = args.command
     if command:
         if command[0] != "--" or len(command) == 1:
@@ -81,13 +79,16 @@ def main():
     request = json.dumps({
         "agent": args.agent, "project": project, "title": args.title,
         "fields": [{"type": "label", "id": "location",
-                    "label": f"New tab in the {session} session."}],
+                    "label": f"New tab in the {SESSION} session."}],
         "submit": "Open in Rex ↗",
     })
     subprocess.run([ASK, "--check"], input=request, text=True, check=True,
                    stdout=subprocess.DEVNULL)
-    sid, tab = create_tab(session, args.title, cwd, command, not args.close_on_exit)
-    print(json.dumps({"session": session, "title": args.title, "session_id": sid,
+    # Concurrent requests must agree on the first session before showing their popups.
+    with open(__file__, "rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        sid, tab = create_tab(args.title, cwd, command, not args.close_on_exit)
+    print(json.dumps({"session": SESSION, "title": args.title, "session_id": sid,
                       "window_id": tab["window_id"], "block_id": tab["block_ids"][0]}),
           flush=True)
     result = json.loads(subprocess.check_output([ASK], input=request, text=True))
