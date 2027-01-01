@@ -21,7 +21,7 @@ BEATS = {
     "dark_street": Beat(15, 84, 89, "spacious drums, heavy sub-bass, tense rests",
                         ("low strings", "minor-key piano", "hollow bells")),
     "fast_aggressive": Beat(15, 100, 106, "syncopated kicks, cracking snare, nimble hats",
-                            ("clipped synth stabs", "brass hits", "staccato strings")),
+                            ("minor-key piano", "brass hits", "staccato strings")),
     "old_school_funk": Beat(15, 94, 99, "swinging breaks, syncopated funk bass",
                             ("chopped brass", "wah guitar", "clavinet")),
     "modern_bratislava": Beat(15, 90, 96, "crisp drums, deep 808 bass, airy pads",
@@ -34,7 +34,7 @@ MCS = ("deep", "sharp", "raspy")
 ARRANGEMENTS = (
     "Full beat in verse one, bass and drums alone in two, full lead back in three.",
     "Sparse first verse, add the lead in two, open three with two bars of bare drums.",
-    "Drop the bass at each verse handoff, bring it back under the second couplet.",
+    "Thin the drums at each verse handoff, bring them back under the second couplet.",
     "Mute the lead under verse two, double the hats in three, layer the final hook.",
 )
 
