@@ -25,7 +25,8 @@ sync_repo() (
   [[ -d .git ]] || fail "Expected a checkout in $dir"
   git status --short --branch
   git remote -v
-  [[ $(git remote get-url origin) == "$url" && $(git remote get-url --push origin) == "$url" &&
+  # Compare the stored URLs: the laptop's Git config rewrites GitHub HTTPS to SSH.
+  [[ $(git config remote.origin.url) == "$url" && $(git config remote.origin.pushurl || echo "$url") == "$url" &&
      -z $(git status --porcelain) ]] || fail "Inspect remotes and local changes in $dir"
   if [[ $ref =~ ^[0-9a-f]{40}$ ]]; then
     # glab is pinned by the Git entry in dots.
