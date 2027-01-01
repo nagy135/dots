@@ -53,15 +53,24 @@ def sections(src, language):
 
 
 def plan(src, part, parts, cues):
-    first, stop, label = parts[part]
-    active = sorted(cue for cue in cues if first <= cue[0] < stop)
-    if (not active or len(active) % 2 or active[0][0] != first or active[-1][1] != stop
-            or any(a >= b for a, b, _ in active)
-            or any(left[1] != right[0] for left, right in zip(active, active[1:]))
-            or not 3 * FPS <= stop - first <= 900 * FPS):
-        raise ValueError("Check the finished video's lyric timing and couplets")
-    lines = [dict(start=a / FPS, end=b / FPS, text=text) for a, b, text in active]
+    spans = [parts[name] for name in part.split("+")]
+    if any(not 0 <= right[0] - left[1] <= 2 * FPS for left, right in zip(spans, spans[1:])):
+        raise ValueError("Join only sections that follow each other in the song")
+    lines = []
+    for first, stop, _ in spans:
+        active = sorted(cue for cue in cues if first <= cue[0] < stop)
+        if (not active or len(active) % 2 or active[0][0] != first or active[-1][1] != stop
+                or any(a >= b for a, b, _ in active)
+                or any(left[1] != right[0] for left, right in zip(active, active[1:]))
+                or not 3 * FPS <= stop - first <= 900 * FPS):
+            raise ValueError("Check the finished video's lyric timing and couplets")
+        lines += [dict(start=a / FPS, end=b / FPS, text=text) for a, b, text in active]
+    first, stop = spans[0][0], spans[-1][1]
+    label = " + ".join(span[2] for span in spans)
     start, end = first / FPS, stop / FPS
+    # Each label stays up through any gap until the next section starts.
+    ends = [span[0] for span in spans[1:]] + [stop]
+    labels = [dict(start=a / FPS, end=b / FPS, text=text) for (a, _, text), b in zip(spans, ends)]
     # Retain the original shot list for caption context only.
     cuts = {}
     previous = -1
@@ -81,7 +90,7 @@ def plan(src, part, parts, cues):
         raise ValueError("No shot at the start of this section")
     return dict(part=part, label=label, start=start, end=end,
                 source=dict(source=str(src / "video.mp4"), fps=FPS, first_frame=first, stop_frame=stop),
-                lines=lines, cuts=list(cuts.values()))
+                lines=lines, cuts=list(cuts.values()), **(dict(labels=labels) if len(labels) > 1 else {}))
 
 
 HEADER = """[Script Info]
@@ -106,9 +115,12 @@ def stamp(seconds):
 
 
 def overlay(section, language):
-    duration = section["end"] - section["start"]
-    events = [HEADER.rstrip(), f'Dialogue: 0,0:00:00.00,{stamp(duration)},Label,,0,0,0,,'
-              r'{\pos(500,340)\fad(150,0)}' + BRANDS[language] + '   /   ' + section["label"]]
+    offset = section["start"]
+    events = [HEADER.rstrip()]
+    for i, label in enumerate(section.get("labels", [dict(section, text=section["label"])])):
+        fade = "" if i else r"\fad(150,0)"
+        events.append(f'Dialogue: 0,{stamp(label["start"] - offset)},{stamp(label["end"] - offset)},Label,,0,0,0,,'
+                      rf'{{\pos(500,340){fade}}}' + BRANDS[language] + '   /   ' + label["text"])
     lines = section["lines"]
     # Fade in both rows once per couplet. Only the highlight changes on line two.
     for i in range(0, len(lines), 2):

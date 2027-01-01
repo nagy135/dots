@@ -95,7 +95,20 @@ test('G-Funk drafts, account checks, receipts and links stay separate from Rapov
     () => reels.prepare(episode, 'verse-1', 'Tipoff #extra', root, topics),
     /without hashtags/,
   )
+  const both = reels.prepare(episode, 'verse-1+chorus', 'Tipoff and hook', root, topics)
+  const overlay = readFileSync(join(both.dir, 'lyrics.ass'), 'utf8')
+  assert.match(overlay, /0:00:00\.00,0:00:04\.00,Label,.*VERSE 1\n/)
+  assert.match(overlay, /0:00:04\.00,0:00:08\.00,Label,.*CHORUS\n/)
+  assert.equal(overlay.match(/,Active,/g)?.length, 4)
+  assert.equal(reels.next(root).exhausted, true)
+  assert.throws(() => reels.prepare(episode, 'verse-1', 'Again', root, topics), /Selection changed/)
+  const alone = reels.prepare(episode, 'chorus', 'Only the hook', root, topics)
+  assert.throws(() => reels.next(root, 'chorus'), /not available/)
+  rmSync(alone.dir, { recursive: true })
+  rmSync(both.dir, { recursive: true })
+  assert.throws(() => reels.next(root, 'chorus'), /not available/)
   const reel = reels.prepare(episode, 'verse-1', 'Tipoff', root, topics)
+  assert.throws(() => reels.next(root, 'with-chorus'), /No unused verse and chorus/)
   assert.equal(photo.caption, 'High tide\n\n' + gFunk.postTags)
   assert.equal(
     reel.caption,

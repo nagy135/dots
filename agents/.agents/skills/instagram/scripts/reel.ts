@@ -71,12 +71,13 @@ export function createReels(channel: Channel) {
     )
   }
 
-  function next(base = root) {
+  function next(base = root, request?: string) {
     const src = source(undefined, base)
     const folder = join(base, 'reels', src.id)
     const order: string[] = section('parts', src.path)
     const history = []
-    for (const part of order) {
+    const joined = order.filter((p) => p !== 'chorus').map((p) => p + '+chorus')
+    for (const part of [...order, ...joined]) {
       const dir = join(folder, part)
       if (!existsSync(dir)) continue
       const saved = JSON.parse(read(join(dir, 'reel.json')))
@@ -90,8 +91,22 @@ export function createReels(channel: Channel) {
         permalink: saved.permalink,
       })
     }
-    const part = order.find((p) => !history.some((h) => h.part === p))
+    // A joined Reel uses up the slots of both its sections.
+    const used = history.flatMap((h) => h.part.split('+'))
+    let part = order.find((p) => !used.includes(p))
+    if (request === 'chorus') {
+      // Asked for on its own, the chorus may repeat a joined Reel but never a chorus Reel.
+      const joinedChorus = history.some((h) => h.part.endsWith('+chorus'))
+      if (history.some((h) => h.part === 'chorus') || (part !== 'chorus' && !joinedChorus))
+        throw Error('Selection changed or exhausted. The chorus is not available on its own.')
+      part = 'chorus'
+    }
     if (!part) return { episode: src.id, history, exhausted: true as const }
+    if (request === 'with-chorus') {
+      if (part === 'chorus' || used.includes('chorus') || !order.includes('chorus'))
+        throw Error('No unused verse and chorus to join')
+      part += '+chorus'
+    }
     return {
       episode: src.id,
       history,
@@ -111,7 +126,7 @@ export function createReels(channel: Channel) {
   }
 
   function prepare(episode: string, part: string, caption: string, base = root, topics: string[] = []) {
-    const src = next(base)
+    const src = next(base, part.endsWith('+chorus') ? 'with-chorus' : part === 'chorus' ? part : undefined)
     if (src.exhausted || src.episode !== episode || src.part !== part)
       throw Error('Selection changed or exhausted. Run next again.')
     const previous = [src.description, ...src.posts, ...src.history.map((h) => h.caption)]
@@ -170,7 +185,9 @@ export function createReels(channel: Channel) {
     const post = draft(file, channel)
     if (
       !/^[\w-]+$/.test(data.episode) ||
-      !section('parts', join(base, 'videos', data.episode)).includes(data.part) ||
+      !data.part
+        .split('+')
+        .every((p: string) => section('parts', join(base, 'videos', data.episode)).includes(p)) ||
       resolve(dir) !== join(base, 'reels', data.episode, data.part) ||
       data.status !== 'draft' ||
       data.video !== 'reel.mp4' ||
@@ -200,10 +217,11 @@ export function createReels(channel: Channel) {
 
   async function run() {
     const [action, arg, extra, ...topics] = process.argv.slice(2)
-    if (action === 'next') console.log(JSON.stringify(next(), null, 2))
+    if (action === 'next' && (!arg || ['with-chorus', 'chorus'].includes(arg)))
+      console.log(JSON.stringify(next(root, arg), null, 2))
     else if (action === 'draft') console.log(prepare(arg, extra, readFileSync(0, 'utf8'), root, topics))
     else if (action === 'publish') console.log(await publish(arg, extra))
-    else throw Error('Use next, draft <episode> <part> [topic tags...] or publish <dir> <fingerprint>')
+    else throw Error('Use next [with-chorus | chorus], draft <episode> <part> [topic tags...] or publish <dir> <fingerprint>')
   }
   return { next, prepare, publish, run }
 }

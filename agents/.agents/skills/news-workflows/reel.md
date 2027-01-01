@@ -7,6 +7,7 @@ Use the invoking Reel skill's tool, archive, language and destination on Viktor'
 For a request to review or publish an existing draft, use that saved directory and skip selection and rendering. Check its link and review the saved media and caption. Otherwise run `node "$tool" next`. This is read-only. Use the latest verified episode. Ignore unfinished runs and photo posts when selecting the section.
 
 - Follow the numbered verses in `lyrics.ass`. Take verse one, the first chorus if present, then the remaining verses in numerical order. All chorus performances share one slot.
+- When Viktor asks for the verse and chorus in one video, run `node "$tool" next with-chorus` instead. The part is then named like `verse-1+chorus` and uses both slots. The tool refuses if the chorus is already used or doesn't directly follow the verse. If Viktor then also asks for the chorus on its own, run `next chorus`. This is the only allowed repeat.
 - Every saved draft counts, including unpublished and subsequently deleted Reels. A failed render does not count. A new verified episode starts a new sequence.
 - When `exhausted` is true, tell Viktor “There’s no more content for Reels from this video without repeating ourselves.” Stop. Never repeat a chorus, reset at midnight or choose an older episode.
 - Report incomplete sources, timing or history and preserve the archive. A Reel requires the same episode’s verified public, processed YouTube upload on this channel in `run.json`. Stop on missing, inconsistent or changed metadata. Never borrow another link.
