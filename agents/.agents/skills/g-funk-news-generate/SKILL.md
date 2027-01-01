@@ -5,6 +5,8 @@ description: Create G-Funk News episodes from verified global headlines for Engl
 
 # Generate G-Funk News
 
+When a new T3 thread starts with this skill, first call `t3_thread_update({action: "rename", title: "generate: G-funk news"})` and verify the returned title. Leave existing threads and follow-ups unchanged.
+
 The [G-Funk News YouTube channel](https://www.youtube.com/@GFunkNews) has channel ID `UCdxDO25UJ-vq33T0KcYuANg`. It shares a Google login with Rapové Novinky. Keep their episodes separate. Publish only in Deploy mode.
 
 Resolve all links and scripts from this skill’s real directory (follow symlinks). Read and follow [the shared generation workflow](../news-workflows/generate.md) for mode selection, resuming, planning, research assignments and verse targets, song structure and Suno calls. Apply the channel rules below at each step. Load video and upload instructions only for the requested stages.

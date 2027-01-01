@@ -5,6 +5,8 @@ description: Turn the week's Slovak political news into an original Bratislava c
 
 # Generate Rapové novinky
 
+When a new T3 thread starts with this skill, first call `t3_thread_update({action: "rename", title: "generate: Rapové novinky"})` and verify the returned title. Leave existing threads and follow-ups unchanged.
+
 Always communicate with Viktor in English, including progress updates, questions, approval requests, spoken notifications and final replies. Keep the song title, lyrics, on-screen text and audience-facing descriptions in Slovak. When showing Slovak content in chat, introduce and explain it in English.
 
 Resolve all links and scripts from this skill’s real directory (follow symlinks). Read and follow [the shared generation workflow](../news-workflows/generate.md) for mode selection, resuming, planning, research assignments and verse targets, song structure and Suno calls. Apply the channel rules below at each step. Load video and upload instructions only for the requested stages.

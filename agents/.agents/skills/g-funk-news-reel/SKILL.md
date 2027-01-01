@@ -5,6 +5,8 @@ description: Use for g_funk_news_reel or the next G-Funk News Instagram Reel for
 
 # G-Funk News Reels
 
+When a new T3 thread starts with this skill, first call `t3_thread_update({action: "rename", title: "reel: G-funk news"})` and verify the returned title. Leave existing threads and follow-ups unchanged.
+
 Work in English, including all audience-facing content.
 
 Use only @g_funk_news and `~/Documents/g-funk-news/` on Viktor's Mac. Keep all links out of the caption body. Use only the verified G-Funk News upload for the footer.
