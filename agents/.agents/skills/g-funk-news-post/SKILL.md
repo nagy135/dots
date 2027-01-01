@@ -5,7 +5,7 @@ description: Use for g_funk_news_post or a G-Funk News Instagram feed post. Turn
 
 # G-Funk News feed post
 
-When a new T3 thread starts with this skill, first call `t3_thread_update({action: "rename", title: "post G-funk news"})` and verify the returned title. Leave existing threads and follow-ups unchanged.
+When a new T3 thread starts with this skill, first call `t3_thread_update({action: "rename", title: "post: G-funk news"})` and verify the returned title. Leave existing threads and follow-ups unchanged.
 
 Work in English, including all audience-facing content.
 

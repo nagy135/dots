@@ -5,7 +5,7 @@ description: Make one Slovak Instagram feed post for @rapove_novinky from the la
 
 # Rapové novinky on Instagram
 
-When a new T3 thread starts with this skill, first call `t3_thread_update({action: "rename", title: "post Rapové novinky"})` and verify the returned title. Leave existing threads and follow-ups unchanged.
+When a new T3 thread starts with this skill, first call `t3_thread_update({action: "rename", title: "post: Rapové novinky"})` and verify the returned title. Leave existing threads and follow-ups unchanged.
 
 Always communicate with Viktor in English, including progress updates, questions, approval requests, spoken notifications and final replies. Keep the image title and Instagram caption in Slovak. When showing Slovak content in chat, introduce and explain it in English.
 
