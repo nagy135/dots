@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the Claude Code threads running on this machine as a self-contained HTML graph."""
+"""Draw the Claude Code threads running on this and other machines as a self-contained HTML graph."""
 
 import argparse
 import json
@@ -7,18 +7,19 @@ import os
 import re
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-import opener
-
 SESSIONS = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "sessions"
 DEFAULT_DB = Path.home() / ".t3/userdata/statev2.sqlite"
-TEMPLATE = Path(__file__).resolve().parents[1] / "assets/graph.html"
+# Other machines with T3 Code, as SSH destinations. Only the Mac can log in to them.
+MACHINES = {"nixpi": "infiniter@nixpi.tail6650cb.ts.net", "t3os-1": "t3os-1"}
 STYLES = ["lanes", "skyline", "branches", "burst", "staircase", "ticks", "history"]
 DEFAULT_STYLES = ["lanes", "skyline", "history"]
 GROUPS = ["working", "active", "snoozed"]
@@ -106,13 +107,18 @@ def t3_threads(path, ids):
         return dict(linked), threads
 
 
-def thread_link(path, thread):
-    """Path shared by t3code://threads/ and https://app.t3.codes/threads/."""
+def environment_of(path):
+    """This T3 Code's part of a thread link."""
     try:
-        environment = (path.parent / "environment-id").read_text(encoding="utf-8").strip()
+        return quote((path.parent / "environment-id").read_text(encoding="utf-8").strip(), safe="") or None
     except OSError:
         return None
-    return f"{quote(environment, safe='')}/{quote(thread, safe='')}" if environment else None
+
+
+def thread_link(path, thread):
+    """Path shared by t3code://threads/ and https://app.t3.codes/threads/."""
+    environment = environment_of(path)
+    return f"{environment}/{quote(thread, safe='')}" if environment else None
 
 
 def open_threads(path, extra, settled_since=None):
@@ -121,7 +127,7 @@ def open_threads(path, extra, settled_since=None):
     Parents of side chats and subagents come along too, even when they are settled.
     So does every subagent below an open thread, whichever provider ran it.
     With settled_since, read the settled threads that worked after that time instead,
-    and Claude subagents whose parent belongs to another provider.
+    their side chats, and Claude subagents whose parent belongs to another provider.
     """
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
@@ -146,7 +152,9 @@ def open_threads(path, extra, settled_since=None):
 
         found, asked, opened = {}, set(), set()
         rows = read("""t.default_provider = 'claudeAgent'
-            AND (t.archived_at IS NOT NULL OR json_extract(t.payload_json, '$.settledOverride') = 'settled')
+            AND (t.archived_at IS NOT NULL OR json_extract(t.payload_json, '$.settledOverride') = 'settled'
+                 OR (json_extract(t.payload_json, '$.lineage.sideChat') AND (up.archived_at IS NOT NULL
+                     OR json_extract(up.payload_json, '$.settledOverride') = 'settled')))
             AND (json_extract(t.payload_json, '$.lineage.relationshipToParent') IS NOT 'subagent'
                  OR up.default_provider IS NOT 'claudeAgent')
             AND (EXISTS (SELECT 1 FROM orchestration_v2_projection_runs r
@@ -267,29 +275,42 @@ def arrange(items):
         below.sort(key=lambda branch: branch[0]["created"])  # In the order they were started.
         return [dict(t, depth=depth), *(member for branch in below for member in branch)]
 
-    def latest(members):
-        return max(run[1] or float("inf") for t in members for run in t["runs"] or [[0, t["created"]]])
-
-    families = [members for t in children.get(None, []) if (members := family(t))]
-    families.sort(key=latest, reverse=True)
     result = []
-    for state in GROUPS:
-        for members in families:
-            # A family works as long as anyone in it does.
-            group = "working" if any(t["running"] for t in members) else members[0]["state"]
-            if group == state:
-                result += [dict(t, group=group) for t in members]
+    for members in filter(None, map(family, children.get(None, []))):
+        # A family works as long as anyone in it does.
+        group = "working" if any(t["running"] for t in members) else members[0]["state"]
+        result += [dict(t, group=group) for t in members]
+    return in_order(result)
+
+
+def families(items):
+    """Split rows into families. Each starts with a thread that has no parent among them."""
+    result = []
+    for t in items:
+        if not t["depth"]:
+            result.append([])
+        result[-1].append(t)
     return result
 
 
+def in_order(items):
+    """Sort families by group, then by their latest work."""
+    def latest(members):
+        return max(run[1] or float("inf") for t in members for run in t["runs"] or [[0, t["created"]]])
+
+    ordered = sorted(families(items), key=latest, reverse=True)
+    ordered.sort(key=lambda members: GROUPS.index(members[0]["group"]))
+    return [t for members in ordered for t in members]
+
+
 def settled_history(data, path):
-    """Settled threads that worked within the skyline's reach, each followed by its subthreads.
+    """Settled threads that worked since data["start"], each followed by its subthreads.
 
     Compact, because there can be hundreds: only what differs from the page's defaults.
     """
     if not path.exists():
         return []
-    since = datetime.fromtimestamp(reach(data) / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    since = datetime.fromtimestamp(data["start"] / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
     try:
         found = open_threads(path, [], since)
     except sqlite3.Error:
@@ -346,7 +367,7 @@ def reach(data):
 
 def skyline(data, path):
     """How many threads and subagents worked at each moment, settled ones included."""
-    now, start = data["now"], reach(data)
+    now, start = data["now"], data["start"]
     spans, listed = {}, {t["id"] for t in data["history"]}
     if path.exists():
         since = datetime.fromtimestamp(start / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
@@ -407,6 +428,65 @@ def skyline(data, path):
     return steps
 
 
+def add_up(skylines, start):
+    """Sum the counts of several machines, from start on."""
+    changes = {start: [0, 0]}
+    for steps in skylines:
+        before = [0, 0]
+        for at, *count in steps:
+            change = changes.setdefault(max(at, start), [0, 0])
+            for kind in range(2):
+                change[kind] += count[kind] - before[kind]
+            before = count
+    steps, count = [], [0, 0]
+    for at in sorted(changes):
+        count = [count[0] + changes[at][0], count[1] + changes[at][1]]
+        steps.append([at, *count])
+    return steps
+
+
+def ask(address):
+    """Run this file on another machine, without installing it there. None if that fails."""
+    run = "python3 - --export"
+    command = f"if command -v python3 >/dev/null; then {run}; else nix-shell -p python3 --run '{run}'; fi"
+    try:
+        done = subprocess.run(["ssh", "-C", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", address, command],
+                              input=Path(__file__).read_bytes(), capture_output=True, timeout=25)
+        other = json.loads(done.stdout)
+        other["ahead"] = other["now"] - time.time() * 1000
+        return other
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
+        return None
+
+
+def include(data, others):
+    """Add what other machines reported. Their rows carry the machine's name."""
+    notes = [data["note"]]
+    for name, other in others.items():
+        if not other:
+            notes.append(f"{name} could not be read, so its threads are missing.")
+            continue
+        if other["note"]:
+            notes.append(f"{name}: {other['note']}")
+        if abs(other["ahead"]) > 60000:
+            notes.append(f"The clock of {name} is off by {abs(other['ahead']) / 60000:.0f} minutes, and so are its times.")
+        recent = [t for members in families(other["settled"]) for t in members
+                  if any(run[1] > data["start"] for member in members for run in member["runs"])]
+        for key, items in dict(threads=other["threads"], resting=other["resting"],
+                               history=other["history"], settled=recent).items():
+            data[key] += [dict(t, machine=name) for t in items]
+        data["idle"] += other["idle"]
+        data["unknown"] += other["unknown"]
+        data["places"][name] = other["places"][""]
+    if data["skyline"]:
+        data["skyline"] = add_up([data["skyline"], *(o["skyline"] for o in others.values() if o and o["skyline"])],
+                                 data["start"])
+    data["threads"].sort(key=lambda t: t["since"])
+    data["history"] = in_order(data["history"])
+    data["note"] = " ".join(filter(None, notes)) or None
+    data["now"] = int(time.time() * 1000)  # The others answered a little later.
+
+
 def folder_name(cwd):
     name = Path(cwd or "").name or "Unknown folder"
     # T3 scratch folders look like 2026-12-30-some-words-1a2b3c4d.
@@ -454,7 +534,8 @@ def snapshot(folder, db):
 
 def render(data, styles):
     payload = json.dumps(dict(**data, styles=styles)).replace("<", r"\u003c")
-    return TEMPLATE.read_text(encoding="utf-8").replace("__DATA__", payload)
+    template = Path(__file__).resolve().parents[1] / "assets/graph.html"
+    return template.read_text(encoding="utf-8").replace("__DATA__", payload)
 
 
 def main():
@@ -463,14 +544,31 @@ def main():
                         help="one or more views, drawn top to bottom")
     parser.add_argument("--sessions", type=Path, default=SESSIONS)
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
+    parser.add_argument("--local", action="store_true", help="leave out other machines")
+    parser.add_argument("--export", action="store_true",
+                        help="print everything this machine knows as JSON, for a graph drawn elsewhere")
     args = parser.parse_args()
     if not args.sessions.is_dir():
         parser.error(f"No Claude Code session folder at {args.sessions}. Running threads are unknown.")
-    data = snapshot(args.sessions, args.db)
+    machines = MACHINES if sys.platform == "darwin" and not (args.local or args.export) else {}
+    with ThreadPoolExecutor() as pool:
+        answers = {name: pool.submit(ask, address) for name, address in machines.items()}
+        data = snapshot(args.sessions, args.db)
+        data["history"] = history(data, args.db)
+        workers(data)
+        others = {name: answer.result() for name, answer in answers.items()}
+    data["places"] = {"": environment_of(args.db)}  # Settled threads build their link from it.
+    # All machines share one time axis, so the oldest open thread anywhere decides where it starts.
+    data["reach"] = reach(data)
+    data["start"] = 0 if args.export else min([data["reach"], *(o["reach"] for o in others.values() if o)])
+    if args.export:
+        data["skyline"], data["settled"] = skyline(data, args.db), settled_history(data, args.db)
+        return print(json.dumps(data))
     styles = STYLES if "all" in args.style else list(dict.fromkeys(args.style))
-    data["history"] = history(data, args.db)
-    workers(data)
     data["skyline"] = skyline(data, args.db) if "skyline" in styles else None
+    data["settled"] = settled_history(data, args.db) if "history" in styles else []
+    if others:
+        include(data, others)
     peak = None
     if steps := data["skyline"]:
         day = [step for step, after in zip(steps, [*steps[1:], [data["now"]]]) if after[0] > data["now"] - DAY]
@@ -478,13 +576,11 @@ def main():
         # Times as differences keep months of steps small.
         data["skyline"] = [value for before, step in zip([[0], *steps], steps)
                            for value in (step[0] - before[0], *step[1:])]
-    data["settled"] = settled_history(data, args.db) if "history" in styles else []
     if "history" not in styles:
-        data["history"] = []
+        data["history"], data["settled"] = [], []
     del data["resting_sessions"]
-    links = [t["link"] for t in data["threads"] + data["history"] if t["link"]]
-    data["place"] = links[0].split("/")[0] if links else None  # Settled threads build their link from it.
-    data["opener"] = opener.ensure(data["place"]) if links else None
+    import opener  # Not at the top, because other machines only receive this file.
+    data["opener"] = opener.ensure(filter(None, data["places"].values()))
     page = render(data, styles)
     with tempfile.NamedTemporaryFile(mode="w", prefix="current-threads-lifetime-", suffix=".html",
                                      encoding="utf-8", delete=False) as out:
@@ -492,7 +588,9 @@ def main():
     print(json.dumps(dict(
         running=len(data["threads"]), subagents=sum(bool(t["parent"]) for t in data["threads"]),
         idle=data["idle"], unknown=data["unknown"], note=data["note"],
-        threads=[dict(title=t["title"], status=t["status"],
+        machines={name or "this machine": sum(t.get("machine", "") == name for t in data["threads"])
+                  if name in data["places"] else "not readable" for name in ["", *others]},
+        threads=[dict(title=t["title"], machine=t.get("machine"), status=t["status"],
                       minutes=round((data["now"] - t["since"]) / 60000, 1)) for t in data["threads"]],
         peak_24h=dict(count=peak[1] + peak[2], at=time.strftime("%H:%M", time.localtime(peak[0] / 1000)))
         if peak else None,

@@ -14,6 +14,7 @@
   --snooze:var(--chart-3,light-dark(#d97706,#fbbf24));
   --sub:color-mix(in srgb,var(--line) 58%,var(--paper));
   --subtip:color-mix(in srgb,var(--now) 55%,var(--paper));
+  --far:color-mix(in srgb,var(--chart-4,light-dark(#7c3aed,#a78bfa)) 72%,var(--ink));
   --snooze-ink:color-mix(in srgb,var(--snooze) 72%,var(--ink))}
 *{box-sizing:border-box}
 body{margin:0;color:var(--ink);font:13px/1.45 var(--font-sans,system-ui)}
@@ -41,6 +42,7 @@ a.t{cursor:pointer}
 td a{color:inherit;cursor:pointer;text-decoration-line:underline;text-underline-offset:3px;text-decoration-color:var(--soft)}
 .plot:has(.t:hover) .t:not(:hover),.plot:has(.t:focus-visible) .t:not(:focus-visible){opacity:.3}
 .me{font-weight:600}
+tspan.far{fill:var(--far);font-size:11px;font-weight:500}
 .life{stroke:var(--soft);opacity:.45;stroke-width:1.5;fill:none}
 .nap{stroke:var(--snooze);stroke-width:3;stroke-linecap:round;fill:none}
 .zz text,.zz tspan,text.zz{fill:var(--snooze-ink)}
@@ -163,6 +165,8 @@ function label(parent, attrs, t, width, note) {
   const e = s(parent, 'text', {...attrs, class: t.current ? 'me' : ''}, '');
   const main = document.createTextNode(t.title);
   e.append(main);
+  // Subthreads always run where their thread does, so only that one is labelled.
+  if (t.machine && !t.depth) s(e, 'tspan', {class:'far'}, '  '+t.machine);
   if (note) s(e, 'tspan', {class:'s'}, note);
   if (e.getComputedTextLength() > width) {
     let lo = 1, hi = t.title.length;
@@ -175,6 +179,7 @@ function label(parent, attrs, t, width, note) {
   }
   return e;
 }
+const where = t => t.project + (t.machine ? ` on ${t.machine}` : '');
 const here = t => t.current ? '  this thread' : '';
 const nap = t => `snoozed ${span(now-t.snooze[0])}`;
 const wake = t => t.snooze[1] ? `, ${span(t.snooze[1]-now)} left` : '';
@@ -232,7 +237,7 @@ relate(data.history);
 const MANY = 50;
 let withSettled = false, settled;
 function settledIn(from, to) {
-  settled ??= relate(data.settled.map(t => ({project:'No project', kind:null, snooze:null, recorded:true, running:false, status:'idle', settled:null, link:data.place && `${data.place}/${encodeURIComponent(t.id)}`, ...t, group:'settled'})));
+  settled ??= relate(data.settled.map(t => ({project:'No project', kind:null, snooze:null, recorded:true, running:false, status:'idle', settled:null, link:data.places[t.machine ?? ''] && `${data.places[t.machine ?? '']}/${encodeURIComponent(t.id)}`, ...t, group:'settled'})));
   const end = t => t.all.runs.at(-1)?.[1] ?? 0;
   const roots = settled.filter(t => !t.depth && spent(t.all, from, to)).sort((p, q) => end(q)-end(p));
   return {total:roots.length, list:roots.slice(0, MANY).flatMap(t => [t, ...t.below])};
@@ -262,7 +267,7 @@ const kin = list => {
 };
 function mark(svg, t, lines) {
   const g = s(svg, t.link ? 'a' : 'g', {class:'t' + (t.status === 'running' ? '' : ' wait'), tabindex:0, ...(t.link ? {draggable:false} : {role:'img'}),
-    'aria-label': lines ? lines().join(', ') : `${t.title}, ${t.status} for ${span(t.ms)}, ${t.project}`});
+    'aria-label': lines ? lines().join(', ') : `${t.title}, ${t.status} for ${span(t.ms)}, ${where(t)}`});
   if (t.link) linkTo(g, t);
   const show = (x, y) => {
     tip.replaceChildren();
@@ -270,7 +275,7 @@ function mark(svg, t, lines) {
     else {
     el(tip, 'b', span(t.ms));
     el(tip, 'span', t.title);
-    el(tip, 'span', `${t.project}${t.parent ? ', subagent' : ''}`, 'soft');
+    el(tip, 'span', `${where(t)}${t.parent ? ', subagent' : ''}`, 'soft');
     el(tip, 'span', `${t.status === 'running' ? 'Turn started' : t.status + ', turn started'} ${clock(t.since)}, thread open for ${span(now-t.opened)}`, 'soft');
     }
     if (t.link) el(tip, 'span', 'Click to open this thread', 'soft');
@@ -542,7 +547,7 @@ const timeline = (sky, rows) => (box, w) => {
           if (busy.length) return [`${kin(busy)} working`, t.title, `At ${stamp(Math.min(now, timeAt(at)))}, while this thread waited`,
             ...busy.slice(0, 5).map(o => '· '+o.title), ...(busy.length > 5 ? [`and ${busy.length-5} more`] : []), ...helped];
         }
-        return [span(now-t.created)+' old', t.title, ...(t.kind ? [`${t.kind === 'side chat' ? 'Side chat' : 'Subagent'} of “${t.parentTitle ?? 'a deleted thread'}”`] : []), total, ...helped, life, ...asleep, t.project];
+        return [span(now-t.created)+' old', t.title, ...(t.kind ? [`${t.kind === 'side chat' ? 'Side chat' : 'Subagent'} of “${t.parentTitle ?? 'a deleted thread'}”`] : []), total, ...helped, life, ...asleep, where(t)];
       });
       s(g, 'rect', {class:'hit', x:0, y:y-12, width:w, height:row});
       s(g, 'rect', {class:'hit name', x:0, y:y-12, width:left-6, height:row});
@@ -745,6 +750,10 @@ function stat(n, text) { const e = el(head, 'span', ''); el(e, 'b', n); e.append
 stat(threads.length, 'working');
 if (threads.length) stat(span(longest), 'longest');
 if (subs) stat(subs, subs === 1 ? 'is a subagent' : 'are subagents');
+for (const name in data.places) {
+  const n = threads.filter(t => t.machine === name).length;
+  if (n) stat(n, 'on '+name);
+}
 const waiting = threads.filter(t => t.status !== 'running').length;
 if (waiting) stat(waiting, 'waiting (dashed or faint)');
 if (data.idle) stat(data.idle, 'open but idle');
@@ -755,7 +764,7 @@ if (data.note) el(head, 'span', data.note);
 function draw() {
   tip.hidden = true;
   $('main').replaceChildren();
-  if (!threads.length) el($('main'), 'p', 'No Claude Code threads are working on this machine.');
+  if (!threads.length) el($('main'), 'p', 'No Claude Code threads are working.');
   const shown = data.styles.filter(key => (key === 'history' ? data.history : key === 'skyline' ? steps : threads).length);
   if (shown.includes('history') && shown.includes('skyline')) {
     const [first, second] = ['history', 'skyline'].map(key => shown.indexOf(key)).sort((p, q) => p-q);
@@ -791,7 +800,7 @@ for (const t of threads) {
   const r = el(body, 'tr');
   el(r, 'td', span(t.ms), 'n');
   titleCell(r, t, (t.parent ? ' (subagent)' : '')+(t.current ? ' (this thread)' : ''));
-  el(r, 'td', t.project); el(r, 'td', t.status);
+  el(r, 'td', where(t)); el(r, 'td', t.status);
   el(r, 'td', clock(t.since), 'n'); el(r, 'td', span(now-t.opened), 'n');
 }
 if (data.history.length) {
@@ -801,7 +810,7 @@ if (data.history.length) {
   const rows = el(t2, 'tbody');
   for (const t of data.history) {
     const r = el(rows, 'tr');
-    titleCell(r, t, (t.kind ? ` (${t.kind})` : '')+(t.current ? ' (this thread)' : '')).style.paddingLeft = t.depth*18+'px'; el(r, 'td', t.project);
+    titleCell(r, t, (t.kind ? ` (${t.kind})` : '')+(t.current ? ' (this thread)' : '')).style.paddingLeft = t.depth*18+'px'; el(r, 'td', where(t));
     el(r, 'td', stamp(t.created), 'n'); el(r, 'td', t.recorded ? t.runs.length : 'not recorded', 'n');
     el(r, 'td', span(spent(t)), 'n'); el(r, 'td', t.below.length ? span(spent(t.all)) : '', 'n'); el(r, 'td', (t.running ? t.status : t.settled ? 'settled' : t.snooze ? '' : t.kind === 'subagent' ? 'finished' : 'idle') + (t.snooze && !t.settled ? (t.running ? ', ' : '')+nap(t)+wake(t) : ''));
   }
